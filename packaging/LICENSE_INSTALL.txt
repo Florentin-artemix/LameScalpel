@@ -1,0 +1,11 @@
+LAME Scalpel — « vérifiez un PC avant de payer »
+Édité par LAME informatique (Bukavu, Sud-Kivu, RDC) — On répare, on conseille, on simplifie
+
+MENTION DE VERSION ET DE SÉCURITÉ :
+- Cette diffusion correspond à une version bêta interne non signée numériquement (sans certificat Authenticode commercial à ce stade).
+- Windows SmartScreen peut afficher un avertissement « Windows a protégé votre ordinateur » : ne contournez jamais la sécurité Windows sur un fichier dont l'origine n'est pas vérifiée ; contrôlez toujours l'empreinte SHA-256 publiée dans SHA256SUMS.txt.
+
+CONDITIONS D'USAGE ET LIMITES :
+1. LAME Scalpel fonctionne 100 % hors ligne, en compte utilisateur standard, sans télémétrie ni collecte de données personnelles.
+2. Les résultats présentés sont des relevés techniques factuels : ils ne constituent ni une certification officielle, ni une garantie commerciale contre une panne future, ni un verdict d'achat automatique.
+3. Interface graphique construite avec Slint sous licence commerciale Royalty-free (`LicenseRef-Slint-Royalty-free-2.0`). Les licences complètes des bibliothèques tierces figurent dans `THIRD_PARTY_LICENSES.md`.

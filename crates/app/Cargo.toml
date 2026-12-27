@@ -1,0 +1,28 @@
+[package]
+name = "lame-scalpel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "LAME Scalpel — vérifiez un PC avant de payer"
+
+[[bin]]
+name = "lame-scalpel"
+path = "src/main.rs"
+
+[dependencies]
+lame-scalpel-domain = { path = "../domain" }
+lame-scalpel-windows-inspector = { path = "../windows-inspector" }
+lame-scalpel-knowledge-engine = { path = "../knowledge-engine" }
+lame-scalpel-reports = { path = "../reports" }
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "backend-default",
+    "renderer-femtovg",
+    "renderer-software",
+    "accessibility",
+    "compat-1-2",
+] }
+
+[build-dependencies]
+slint-build = "1.19.1"

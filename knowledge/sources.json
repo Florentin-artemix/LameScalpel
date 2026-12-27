@@ -1,0 +1,74 @@
+[
+  {
+    "id": "src-intel-ark",
+    "title": "Intel Processor Names, Numbers and Generation List",
+    "url": "https://www.intel.com/content/www/us/en/processors/processor-numbers.html",
+    "consulted_date": "2026-12-26",
+    "scope": "Identification des générations Intel Core, cœurs/threads et fréquences base/boost",
+    "validation_status": "verified",
+    "license_note": "Documentation constructeur publique reformulée (aucune copie brute de base commerciale)"
+  },
+  {
+    "id": "src-amd-ryzen",
+    "title": "AMD Ryzen Mobile and Desktop Processor Specifications",
+    "url": "https://www.amd.com/en/products/processors.html",
+    "consulted_date": "2026-12-26",
+    "scope": "Familles AMD Ryzen séries 2000 à 8000 et graphiques Radeon intégrés",
+    "validation_status": "verified",
+    "license_note": "Documentation constructeur publique reformulée"
+  },
+  {
+    "id": "src-ms-win10-eol",
+    "title": "Windows 10 Home and Pro Lifecycle (End of support Oct 14, 2025)",
+    "url": "https://learn.microsoft.com/en-us/lifecycle/products/windows-10-home-and-pro",
+    "consulted_date": "2026-12-26",
+    "scope": "Fin de support standard Windows 10 en octobre 2025 et précautions ESU",
+    "validation_status": "verified",
+    "license_note": "Documentation Microsoft Learn publique"
+  },
+  {
+    "id": "src-ms-win11-reqs",
+    "title": "Windows 11 Minimum System Requirements",
+    "url": "https://learn.microsoft.com/en-us/windows/whats-new/windows-11-requirements",
+    "consulted_date": "2026-12-26",
+    "scope": "Exigences officielles UEFI, Secure Boot, TPM 2.0, RAM 4 Go, stockage 64 Go et CPU supportés",
+    "validation_status": "verified",
+    "license_note": "Documentation Microsoft Learn publique"
+  },
+  {
+    "id": "src-dmtf-smbios",
+    "title": "DMTF System Management BIOS (SMBIOS) Reference Specification",
+    "url": "https://www.dmtf.org/standards/smbios",
+    "consulted_date": "2026-12-26",
+    "scope": "Structures Type 16 et Type 17 pour barrettes RAM, DDR et emplacements déclarés",
+    "validation_status": "verified",
+    "license_note": "Standard ouvert DMTF"
+  },
+  {
+    "id": "src-ms-storage",
+    "title": "Windows Storage APIs & Reliability Counters",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-ioctl_storage_query_property",
+    "consulted_date": "2026-12-26",
+    "scope": "Classification SSD/HDD (SeekPenalty), NVMe vs SATA, température et PredictFailure",
+    "validation_status": "verified",
+    "license_note": "Documentation Microsoft Learn publique"
+  },
+  {
+    "id": "src-ms-battery",
+    "title": "Windows Battery Information & IOCTL_BATTERY_QUERY_INFORMATION",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/power/ioctl-battery-query-information",
+    "consulted_date": "2026-12-26",
+    "scope": "Capacité de conception vs capacité pleine actuelle et limites d'interprétation",
+    "validation_status": "verified",
+    "license_note": "Documentation Microsoft Learn publique"
+  },
+  {
+    "id": "src-oem-manuals",
+    "title": "Manuels de maintenance OEM HP ProBook/EliteBook, Dell Latitude, Lenovo ThinkPad",
+    "url": "https://support.hp.com / https://www.dell.com/support / https://support.lenovo.com",
+    "consulted_date": "2026-12-26",
+    "scope": "Précautions terrain sur les gammes professionnelles courantes au marché de Bukavu",
+    "validation_status": "verified",
+    "license_note": "Synthèse technique LAME INFORMATIQUE d'après manuels de service publics"
+  }
+]

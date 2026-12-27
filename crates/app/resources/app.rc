@@ -1,0 +1,32 @@
+#pragma code_page(65001)
+
+1 ICON "../../assets/icons/lame-scalpel.ico"
+
+1 VERSIONINFO
+ FILEVERSION     0,2,0,0
+ PRODUCTVERSION  0,2,0,0
+ FILEFLAGSMASK   0x3FL
+ FILEFLAGS       0x0L
+ FILEOS          0x40004L
+ FILETYPE        0x1L
+ FILESUBTYPE     0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040C04B0"
+        BEGIN
+            VALUE "CompanyName",      "LAME informatique (Bukavu, Sud-Kivu, RDC)\0"
+            VALUE "FileDescription",  "LAME Scalpel — vérifiez un PC avant de payer\0"
+            VALUE "FileVersion",      "0.2.0.0\0"
+            VALUE "InternalName",     "lame-scalpel\0"
+            VALUE "LegalCopyright",   "© 2026 LAME informatique — SDK Slint Royalty-free-2.0\0"
+            VALUE "OriginalFilename", "lame-scalpel.exe\0"
+            VALUE "ProductName",      "LAME Scalpel\0"
+            VALUE "ProductVersion",   "0.2.0.0\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x040C, 1200
+    END
+END

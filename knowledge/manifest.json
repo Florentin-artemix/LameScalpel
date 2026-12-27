@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "kb_version": "2026.12.1",
+  "updated_date": "2026-12-26",
+  "maintainer": "LAME informatique (Bukavu, Sud-Kivu, RDC)",
+  "covered_families": [
+    "HP ProBook / EliteBook",
+    "Dell Latitude",
+    "Lenovo ThinkPad",
+    "Intel Core (2e à 14e gén. & Core Ultra)",
+    "AMD Ryzen (séries 2000 à 8000)",
+    "Intel Celeron / Pentium"
+  ],
+  "known_gaps": [
+    "Les modèles spécifiques très récents ou cartes mères OEM exotiques peuvent ne pas exposer leurs emplacements mémoire via SMBIOS.",
+    "Les disques derrière certains ponts USB ou contrôleurs RAID masquent les indicateurs SMART en compte standard.",
+    "Aucune estimation de prix en USD ou CDF n'est intégrée automatiquement : les tarifs locaux évoluent et doivent être saisis ou demandés sur place."
+  ],
+  "enrichment_guide": "Pour ajouter une fiche OEM, source ou règle : éditer les JSON dans knowledge/, référencer un source_id valide de sources.json, puis lancer cargo test -p lame-scalpel-knowledge-engine."
+}

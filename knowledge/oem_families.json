@@ -1,0 +1,26 @@
+[
+  {
+    "id": "oem-hp-probook-elitebook",
+    "keywords": ["probook", "elitebook"],
+    "family_name": "HP ProBook / EliteBook",
+    "source_id": "src-oem-manuals",
+    "summary_fr": "Gamme professionnelle courante sur le marché local. Selon la génération (G3 à G10), certains modèles combinent un emplacement M.2 NVMe et un emplacement SATA 2,5 pouces, ou disposent de RAM évolutive (deux slots SO-DIMM sur ProBook 640/450 G4–G8, alors que certains EliteBook récents soudent la RAM).",
+    "check_before_buying_fr": "Vérifiez visuellement l'état des charnières, du port de charge rond ou USB-C, et confirmez dans l'onglet Mon PC si deux barrettes ou de la mémoire soudée apparaissent avant de prévoir un ajout de RAM."
+  },
+  {
+    "id": "oem-dell-latitude",
+    "keywords": ["latitude"],
+    "family_name": "Dell Latitude",
+    "source_id": "src-oem-manuals",
+    "summary_fr": "Gamme professionnelle robuste (séries 3000/5000/7000). Attention aux séries ultra-fines (ex. certains Latitude 7390/7400/7410) où la RAM peut être soudée sans emplacement libre, tandis que les séries 5480/5490/5400/5410 gardent généralement deux emplacements SO-DIMM.",
+    "check_before_buying_fr": "Contrôlez que le chargeur fourni est bien reconnu (Dell limite parfois les performances si l'identifiant du chargeur n'est pas détecté) et vérifiez la capacité batterie mWh."
+  },
+  {
+    "id": "oem-lenovo-thinkpad",
+    "keywords": ["thinkpad"],
+    "family_name": "Lenovo ThinkPad",
+    "source_id": "src-oem-manuals",
+    "summary_fr": "Gamme professionnelle très appréciée (T470/T480/T490/T14, X270/X280, L-series). Certains modèles (comme le T480) peuvent embarquer deux batteries (interne + amovible), tandis que les modèles fins (X280, T490s, X1 Carbon) ont souvent de la RAM soudée.",
+    "check_before_buying_fr": "Si deux batteries sont détectées, inspectez leurs capacités séparément ; vérifiez le pavé tactile, le TrackPoint et l'état du port USB-C de charge."
+  }
+]

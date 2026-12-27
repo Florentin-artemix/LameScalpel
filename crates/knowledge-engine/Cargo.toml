@@ -1,0 +1,12 @@
+[package]
+name = "lame-scalpel-knowledge-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Moteur déterministe de connaissances, conseils, usages et simulations d'améliorations hors ligne pour LAME Scalpel"
+
+[dependencies]
+lame-scalpel-domain = { path = "../domain" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

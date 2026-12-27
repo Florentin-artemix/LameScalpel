@@ -1,0 +1,82 @@
+[
+  {
+    "id": "rule-hdd-system",
+    "title_fr": "Windows démarre sur un disque dur mécanique (HDD)",
+    "source_id": "src-ms-storage",
+    "happening_fr": "Le disque principal contenant Windows est un disque mécanique (HDD).",
+    "means_fr": "Concrètement, le démarrage, l'ouverture de Word/du navigateur et les mises à jour seront nettement plus lents qu'avec un SSD, même avec un bon processeur.",
+    "free_action_fr": "Limiter les programmes lancés automatiquement au démarrage de Windows et éviter de remplir le disque à plus de 85 %.",
+    "upgrade_option_fr": "Remplacer le HDD par un SSD compatible (ou ajouter un SSD M.2 si un emplacement libre est confirmé dans le PC). Vous n'avez pas forcément besoin d'acheter un autre ordinateur.",
+    "check_before_spending_fr": "Confirmer le format exact disponible (SATA 2,5\" ou M.2 SATA / NVMe) et sauvegarder toutes les données avant toute migration. Un SSD ne rendra pas la carte graphique plus puissante."
+  },
+  {
+    "id": "rule-ram-4gb-or-less",
+    "title_fr": "Mémoire vive limitée (4 Go ou moins)",
+    "source_id": "src-dmtf-smbios",
+    "happening_fr": "La machine dispose d'environ 4 Go de RAM ou moins utilisables sous Windows.",
+    "means_fr": "Windows et le navigateur consomment déjà une grande partie de cette mémoire : ouvrir plusieurs onglets, un PDF et Word en même temps provoque rapidement des ralentissements.",
+    "free_action_fr": "Fermer les onglets inutilisés, privilégier des logiciels légers (LibreOffice, SumatraPDF) et éviter de lancer plusieurs applications lourdes à la fois.",
+    "upgrade_option_fr": "Si la mémoire n'est pas soudée et qu'un emplacement est libre ou remplaçable, passer à 8 Go ou 16 Go rend le multitâche beaucoup plus fluide.",
+    "check_before_spending_fr": "Vérifier dans l'onglet Mon PC le type exact (DDR3/DDR4/DDR5), le format (SO-DIMM/DIMM), l'absence de RAM soudée et la limite de la carte mère."
+  },
+  {
+    "id": "rule-battery-worn",
+    "title_fr": "Batterie fortement usée (< 50 % de la capacité d'origine)",
+    "source_id": "src-ms-battery",
+    "happening_fr": "La capacité maximale actuelle de la batterie est inférieure à la moitié de sa capacité d'origine.",
+    "means_fr": "Même si Windows affiche « 100 % chargée », la batterie stocke beaucoup moins d'énergie qu'à l'état neuf : l'autonomie sans prise risque d'être courte ou de chuter brutalement.",
+    "free_action_fr": "Utiliser le PC branché sur secteur pour les travaux longs, baisser la luminosité de l'écran et sauvegarder régulièrement en cas de coupure.",
+    "upgrade_option_fr": "Si vous travaillez souvent sans prise secteur, prévoyez l'achat d'une batterie de remplacement compatible ou négociez en tenant compte de cette usure.",
+    "check_before_spending_fr": "Vérifier la référence exacte de batterie du modèle de PC et privilégier un essai sur batterie uniquement si le boîtier ne présente aucun gonflement."
+  },
+  {
+    "id": "rule-battery-moderate-wear",
+    "title_fr": "Batterie avec usure modérée (50 % à 79 % d'origine)",
+    "source_id": "src-ms-battery",
+    "happening_fr": "La batterie conserve entre 50 % et 79 % de sa capacité de conception.",
+    "means_fr": "Elle reste utilisable, mais n'est plus neuve : si le vendeur l'annonce « neuve », cette affirmation ne correspond pas à la mesure firmware.",
+    "free_action_fr": "Faire un essai d'usage réel (10 à 15 minutes débranché si niveau > 30 %) pour observer la vitesse de descente.",
+    "upgrade_option_fr": "Aucun remplacement urgent si l'autonomie observée suffit à vos besoins quotidiens.",
+    "check_before_spending_fr": "Surveiller que le pourcentage ne chute pas brutalement d'un coup (ex. de 40 % à 5 %)."
+  },
+  {
+    "id": "rule-ghz-i7-myth",
+    "title_fr": "Ne jugez pas uniquement sur « Core i7 » ou les GHz",
+    "source_id": "src-intel-ark",
+    "happening_fr": "Beaucoup d'annonces mettent en avant « Core i7 » ou une fréquence en GHz sans préciser la génération.",
+    "means_fr": "Un Core i5 de génération plus récente (ex. 8e gén. avec 4 cœurs / 8 threads) peut être plus à l'aise en multitâche et plus économe qu'un ancien Core i7 à 2 cœurs avec une fréquence nominale plus haute.",
+    "free_action_fr": "Regardez ensemble : la génération du processeur, le nombre de cœurs physiques, la présence d'un SSD et au moins 8 Go de RAM.",
+    "upgrade_option_fr": "Le processeur d'un PC portable étant presque toujours soudé, choisissez la bonne génération dès l'achat.",
+    "check_before_spending_fr": "Comparer deux machines côte à côte dans l'onglet Comparer avec vos usages réels."
+  },
+  {
+    "id": "rule-win10-lifecycle",
+    "title_fr": "Statut de maintenance Windows 10 (octobre 2025)",
+    "source_id": "src-ms-win10-eol",
+    "happening_fr": "Ce PC exécute Windows 10 standard, dont le support gratuit par défaut s'est terminé en octobre 2025.",
+    "means_fr": "Hors programme de support étendu (ESU) ou édition LTSC spécifique, les correctifs de sécurité ordinaires ne sont plus garantis automatiquement.",
+    "free_action_fr": "Vérifier l'éligibilité matérielle à Windows 11 (TPM 2.0, UEFI, CPU 8e gén.+ / Ryzen 3000+) dans l'onglet Mon PC ou via Windows Update.",
+    "upgrade_option_fr": "Si le PC répond officiellement aux exigences Windows 11, une mise à niveau officielle est envisageable après sauvegarde.",
+    "check_before_spending_fr": "Ne payez jamais pour une modification risquée ou un contournement des exigences de sécurité."
+  },
+  {
+    "id": "rule-smart-alert",
+    "title_fr": "Alerte prédictive SMART sur un disque",
+    "source_id": "src-ms-storage",
+    "happening_fr": "Le contrôleur de stockage signale une alerte de fiabilité (PredictFailure).",
+    "means_fr": "Le disque présente un risque réel de défaillance matérielle et de perte de données.",
+    "free_action_fr": "Sauvegarder immédiatement les fichiers importants si c'est déjà votre ordinateur ; ne lancez pas de test actif lourd sur ce disque.",
+    "upgrade_option_fr": "S'il s'agit d'un PC à acheter, demandez le remplacement du disque avant achat ou renoncez si le vendeur refuse.",
+    "check_before_spending_fr": "Vérifier le type de connecteur compatible avant d'installer un disque neuf."
+  },
+  {
+    "id": "rule-healthy-baseline",
+    "title_fr": "Base matérielle équilibrée selon les relevés actuels",
+    "source_id": "src-intel-ark",
+    "happening_fr": "Aucun goulot d'étranglement matériel critique (HDD lent, RAM <= 4 Go ou usure batterie < 50 %) n'a été relevé sur les données disponibles.",
+    "means_fr": "Aucune amélioration matérielle prioritaire n'est identifiée pour un usage courant, sous réserve des tests interactifs restant à réaliser.",
+    "free_action_fr": "Compléter les vérifications interactives (clavier, écran, son, webcam, ports USB) avant de conclure.",
+    "upgrade_option_fr": "Inutile d'engager des frais matériels immédiats si vos usages sont déjà couverts.",
+    "check_before_spending_fr": "Conserver le rapport exporté pour pouvoir comparer plusieurs ordinateurs calmement."
+  }
+]

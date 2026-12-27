@@ -1,0 +1,1484 @@
+import { AboutSlint, CheckBox, ComboBox, LineEdit, Palette, ScrollView } from "std-widgets.slint";
+import {
+    ActiveCheckUi,
+    AdviceCardUi,
+    ClaimComparisonUi,
+    ComparedPcUi,
+    GuidedStepSummaryUi,
+    HardwareCard,
+    HardwareCardRow,
+    KeyboardKeyUi,
+    NavTab,
+    OemGuideUi,
+    OfficialBrandCartouche,
+    PrimaryButton,
+    SecondaryButton,
+    SectionCard,
+    StatusPill,
+    UsageRowUi,
+} from "./components.slint";
+
+export {
+    ActiveCheckUi,
+    AdviceCardUi,
+    ClaimComparisonUi,
+    ComparedPcUi,
+    GuidedStepSummaryUi,
+    HardwareCardRow,
+    KeyboardKeyUi,
+    OemGuideUi,
+    UsageRowUi,
+}
+
+export component AppWindow inherits Window {
+    title: "LAME Scalpel — vérifiez un PC avant de payer";
+    preferred-width: 1180px;
+    preferred-height: 676px;
+    min-width: 960px;
+    min-height: 600px;
+    background: dark-mode ? #0B1221 : #F4F8FC;
+
+    // Navigation & global options
+    // 0: Accueil, 1: Inspection, 2: Mon PC, 3: Conseils, 4: Comparer, 5: Rapports, 6: Paramètres
+    in-out property <int> active-tab: 0;
+    in-out property <bool> dark-mode: false;
+    in-out property <bool> portable-mode: false;
+
+    init => {
+        Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed dark-mode => {
+        Palette.color-scheme = root.dark-mode ? ColorScheme.dark : ColorScheme.light;
+    }
+    in-out property <bool> is-loading-snapshot: true;
+    in-out property <string> app-version: "0.2.0";
+    in-out property <string> kb-version: "1.0";
+    in-out property <string> renderer-label: "Rendu : logiciel";
+    in-out property <string> collection-status: "Lecture matérielle en cours...";
+    in-out property <string> machine-banner: "Détection en cours...";
+    in-out property <string> os-banner: "";
+    in-out property <string> status-toast: "";
+
+    // Context selection (Accueil)
+    in-out property <int> purchase-condition-index: 0; // 0: Occasion, 1: Neuf, 2: Mon PC
+    in-out property <int> machine-kind-index: 0;       // 0: Portable, 1: Bureau, 2: Non précisé
+    in-out property <string> inspection-label-optional: "";
+
+    // Mon PC hardware cards & expandable technical details
+    in property <[HardwareCardRow]> hardware-cards: [];
+    in property <string> mon-pc-technical-details: "";
+    in property <string> passive-diagnostics-text: "";
+    in-out property <bool> show-technical-details: false;
+
+    // Seller claims & comparison
+    in-out property <string> claim-machine: "";
+    in-out property <string> claim-cpu: "";
+    in-out property <string> claim-ram-gb: "";
+    in-out property <string> claim-storage-gb: "";
+    in-out property <int> claim-storage-type-idx: 0; // 0: Non précisé, 1: SSD, 2: NVMe, 3: HDD
+    in-out property <string> claim-gpu: "";
+    in-out property <int> claim-battery-new-idx: 0; // 0: Non précisé, 1: Oui (neuve), 2: Non
+    in-out property <string> claim-battery-hours: "";
+    in-out property <string> claim-price-amount: "";
+    in-out property <int> claim-price-currency-idx: 1; // 0: Aucun, 1: USD, 2: CDF
+    in property <[ClaimComparisonUi]> claim-comparisons: [];
+    in property <[ComparedPcUi]> multi-pc-rows: [];
+    in-out property <int> focus-usage-idx: 0;
+    in property <[string]> usage-filter-labels: [];
+
+    // Advice, OEM guides, usages & upgrade simulator
+    in property <[AdviceCardUi]> advice-cards: [];
+    in property <[OemGuideUi]> oem-guides: [];
+    in property <[UsageRowUi]> usage-rows: [];
+    in-out property <int> selected-upgrade-idx: 1; // 0: gratuit, 1: SSD, 2: +4 Go, 3: +8 Go
+    in property <string> sim-feasibility: "";
+    in property <string> sim-before: "";
+    in property <string> sim-after: "";
+    in property <string> sim-improves: "";
+    in property <string> sim-unchanged: "";
+    in property <string> sim-checks: "";
+
+    // Guided inspection (Lot 1) & bounded active checks (Lot 2)
+    in-out property <int> inspection-submode: 0; // 0: Tests guidés, 1: Tests actifs bornés
+    in-out property <int> guided-step: 0; // 0..7
+    in property <[GuidedStepSummaryUi]> guided-steps: [];
+
+    // Screen test full-window overlay
+    in-out property <bool> screen-overlay-active: false;
+    in-out property <int> screen-color-index: 0; // 0 White, 1 Black, 2 Red, 3 Green, 4 Blue
+
+    // Keyboard AZERTY/QWERTY
+    in-out property <bool> keyboard-qwerty: false;
+    in property <int> keyboard-tested-count: 0;
+    in property <int> keyboard-total-count: 0;
+    in property <string> keyboard-last-key: "";
+    in property <[KeyboardKeyUi]> kbd-row-0: [];
+    in property <[KeyboardKeyUi]> kbd-row-1: [];
+    in property <[KeyboardKeyUi]> kbd-row-2: [];
+    in property <[KeyboardKeyUi]> kbd-row-3: [];
+    in property <[KeyboardKeyUi]> kbd-row-4: [];
+
+    // Mouse / touchpad state
+    in-out property <bool> pointer-testing-touchpad: true;
+    in-out property <int> pointer-move-count: 0;
+    in-out property <bool> pointer-left-clicked: false;
+    in-out property <bool> pointer-right-clicked: false;
+    in-out property <bool> pointer-middle-clicked: false;
+    in-out property <bool> pointer-scrolled: false;
+
+    // Audio / Mic / Webcam / USB
+    in-out property <string> audio-feedback: "Aucun son joué pour le moment.";
+    in-out property <bool> mic-consent-given: false;
+    in-out property <int> mic-level-percent: 0;
+    in-out property <string> mic-feedback: "Cochez le consentement ci-dessus pour mesurer le niveau (RAM uniquement).";
+    in-out property <bool> webcam-consent-given: false;
+    in-out property <bool> webcam-has-preview: false;
+    in property <image> webcam-preview-image;
+    in-out property <string> webcam-feedback: "Cochez le consentement ci-dessus pour afficher un aperçu ponctuel (non enregistré).";
+    in-out property <bool> usb-watch-active: false;
+    in-out property <string> usb-feedback: "N'enlevez pas la clé exécutant LAME Scalpel. Branchez une 2e clé dans un port libre.";
+    in-out property <string> physical-charger-summary: "";
+
+    // Active bounded checks (Lot 2)
+    in property <[ActiveCheckUi]> active-checks: [];
+    in-out property <bool> active-check-running: false;
+    in-out property <string> active-check-progress: "";
+
+    // Reports tab
+    in property <string> report-preview-text: "";
+    in-out property <string> report-export-feedback: "";
+
+    // Callbacks
+    callback refresh-hardware();
+    callback context-changed();
+    callback claims-updated();
+    callback reset-session();
+    callback upgrade-option-changed(int);
+    callback multi-pc-import-json();
+    callback multi-pc-clear();
+    callback multi-pc-focus-changed(int);
+    callback export-html-report-clicked();
+    callback export-json-report-clicked();
+
+    // Inspection callbacks
+    callback guided-step-selected(int);
+    callback guided-mark-outcome(int, int, string); // step_index, outcome_code (0 ok, 1 problem, 2 indeterminate, 3 skip), note
+    callback kbd-layout-toggled(bool);
+    callback kbd-key-pressed(string);
+    callback kbd-reset();
+    callback audio-play-channel(int); // 0 left, 1 right, 2 both
+    callback mic-measure-clicked();
+    callback webcam-capture-clicked();
+    callback webcam-clear-clicked();
+    callback usb-watch-start();
+    callback usb-watch-stop();
+    callback active-check-start(string);
+    callback active-check-cancel();
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        // Top official brand bar
+        Rectangle {
+            background: root.dark-mode ? #12203A : #FFFFFF;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: root.dark-mode ? #293D61 : #C9D9EB;
+
+            HorizontalLayout {
+                padding: 10px;
+                spacing: 14px;
+
+                OfficialBrandCartouche { }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: "LAME Scalpel — vérifiez un PC avant de payer";
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: root.dark-mode ? #FFFFFF : #003C8A;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.machine-banner + (root.os-banner != "" ? " · " + root.os-banner : "");
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: root.dark-mode ? #00AFDD : #0088C3;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.collection-status + " · On répare, on conseille, on simplifie";
+                        font-size: 11px;
+                        color: root.dark-mode ? #AFC5DF : #2E3D55;
+                        wrap: word-wrap;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        SecondaryButton {
+                            label: root.dark-mode ? "Mode clair" : "Mode sombre";
+                            dark-mode: root.dark-mode;
+                            clicked => { root.dark-mode = !root.dark-mode; }
+                        }
+                        PrimaryButton {
+                            label: root.is-loading-snapshot ? "Lecture..." : "Actualiser le relevé";
+                            enabled: !root.is-loading-snapshot;
+                            dark-mode: root.dark-mode;
+                            clicked => { root.refresh-hardware(); }
+                        }
+                    }
+                    if root.portable-mode: Text {
+                        text: "Mode portable USB actif (aucune installation requise)";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: root.dark-mode ? #7CE6AA : #156E3B;
+                        horizontal-alignment: right;
+                    }
+                }
+            }
+        }
+
+        // Primary navigation matching official architecture
+        HorizontalLayout {
+            spacing: 6px;
+            NavTab { label: "Accueil"; active: root.active-tab == 0; dark-mode: root.dark-mode; clicked => { root.active-tab = 0; } }
+            NavTab { label: "Inspection"; active: root.active-tab == 1; dark-mode: root.dark-mode; clicked => { root.active-tab = 1; } }
+            NavTab { label: "Mon PC"; active: root.active-tab == 2; dark-mode: root.dark-mode; clicked => { root.active-tab = 2; } }
+            NavTab { label: "Conseils"; active: root.active-tab == 3; dark-mode: root.dark-mode; clicked => { root.active-tab = 3; } }
+            NavTab { label: "Comparer"; active: root.active-tab == 4; dark-mode: root.dark-mode; clicked => { root.active-tab = 4; } }
+            NavTab { label: "Rapports"; active: root.active-tab == 5; dark-mode: root.dark-mode; clicked => { root.active-tab = 5; } }
+            NavTab { label: "Paramètres & À propos"; active: root.active-tab == 6; dark-mode: root.dark-mode; clicked => { root.active-tab = 6; } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        // Main scrollable workspace
+        ScrollView {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding-right: 10px;
+                padding-bottom: 14px;
+                spacing: 12px;
+
+                // =========================================================
+                // TAB 0: ACCUEIL
+                // =========================================================
+                if root.active-tab == 0: VerticalLayout {
+                    spacing: 12px;
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            Text {
+                                text: "Bienvenue — vérifions ce PC étape par étape avant toute décision";
+                                font-size: 16px;
+                                font-weight: 700;
+                                color: root.dark-mode ? #00AFDD : #003C8A;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "LAME Scalpel fonctionne 100 % hors ligne, en lecture seule par défaut, sans compte utilisateur ni publicité. Il fonctionne aussi bien sur un PC neuf que sur un PC d'occasion ou votre propre machine.";
+                                font-size: 13px;
+                                color: root.dark-mode ? #E3EDF8 : #0B1221;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 14px;
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: "Situation de contrôle :";
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        color: root.dark-mode ? #D2DFEE : #2E3D55;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        SecondaryButton {
+                                            label: "Achat d'occasion";
+                                            active: root.purchase-condition-index == 0;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.purchase-condition-index = 0; root.context-changed(); }
+                                        }
+                                        SecondaryButton {
+                                            label: "Achat neuf";
+                                            active: root.purchase-condition-index == 1;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.purchase-condition-index = 1; root.context-changed(); }
+                                        }
+                                        SecondaryButton {
+                                            label: "Mon PC actuel";
+                                            active: root.purchase-condition-index == 2;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.purchase-condition-index = 2; root.context-changed(); }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: "Format du PC :";
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        color: root.dark-mode ? #D2DFEE : #2E3D55;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        SecondaryButton {
+                                            label: "PC portable";
+                                            active: root.machine-kind-index == 0;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.machine-kind-index = 0; root.context-changed(); }
+                                        }
+                                        SecondaryButton {
+                                            label: "PC de bureau";
+                                            active: root.machine-kind-index == 1;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.machine-kind-index = 1; root.context-changed(); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                PrimaryButton {
+                                    label: "Démarrer l'inspection guidée (8 étapes)";
+                                    dark-mode: root.dark-mode;
+                                    clicked => { root.active-tab = 1; root.inspection-submode = 0; }
+                                }
+                                SecondaryButton {
+                                    label: "Voir Mon PC en clair";
+                                    dark-mode: root.dark-mode;
+                                    clicked => { root.active-tab = 2; }
+                                }
+                                SecondaryButton {
+                                    label: "Saisir l'annonce du vendeur";
+                                    dark-mode: root.dark-mode;
+                                    clicked => { root.active-tab = 4; }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        SectionCard {
+                            horizontal-stretch: 1;
+                            dark-mode: root.dark-mode;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 6px;
+                                Text {
+                                    text: "Bonnes pratiques face au vendeur";
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: root.dark-mode ? #00AFDD : #003C8A;
+                                }
+                                Text {
+                                    text: "• Demandez toujours l'accord du vendeur avant de brancher votre clé USB.\n• N'enlevez jamais la clé contenant LAME Scalpel pendant qu'elle tourne.\n• Aucune note automatique n'est attribuée : vérifiez les faits avec l'aide des conseils.\n• Un logiciel ne détecte ni les réparations internes, ni une future panne imprévisible.";
+                                    font-size: 12px;
+                                    color: root.dark-mode ? #E3EDF8 : #0B1221;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        SectionCard {
+                            horizontal-stretch: 1;
+                            dark-mode: root.dark-mode;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 6px;
+                                Text {
+                                    text: "Aperçu immédiat de cette machine";
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: root.dark-mode ? #00AFDD : #003C8A;
+                                }
+                                for card in root.hardware-cards: HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: card.status_symbol + " " + card.title + " :";
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                        color: root.dark-mode ? #FFFFFF : #0B1221;
+                                        width: 170px;
+                                    }
+                                    Text {
+                                        text: card.headline;
+                                        font-size: 12px;
+                                        color: root.dark-mode ? #D2DFEE : #2E3D55;
+                                        horizontal-stretch: 1;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =========================================================
+                // TAB 1: INSPECTION GUIDÉE + TESTS ACTIFS BORNÉS
+                // =========================================================
+                if root.active-tab == 1: VerticalLayout {
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        SecondaryButton {
+                            label: "Tests physiques guidés (1 étape à la fois)";
+                            active: root.inspection-submode == 0;
+                            dark-mode: root.dark-mode;
+                            clicked => { root.inspection-submode = 0; }
+                        }
+                        SecondaryButton {
+                            label: "Vérifications actives bornées (CPU / RAM / Disque)";
+                            active: root.inspection-submode == 1;
+                            dark-mode: root.dark-mode;
+                            clicked => { root.inspection-submode = 1; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+
+                    // --- SUBMODE 0: GUIDED STEPS ---
+                    if root.inspection-submode == 0: HorizontalLayout {
+                        spacing: 12px;
+
+                        // Left column: 8 steps summary
+                        SectionCard {
+                            width: 300px;
+                            dark-mode: root.dark-mode;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 6px;
+                                Text {
+                                    text: "Progression des vérifications";
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    color: root.dark-mode ? #00AFDD : #003C8A;
+                                }
+                                for item in root.guided-steps: Rectangle {
+                                    border-radius: 7px;
+                                    background: root.guided-step == item.step_index
+                                        ? (root.dark-mode ? #1E3256 : #E4EFFA)
+                                        : (step-touch.has-hover ? (root.dark-mode ? #192845 : #F3F8FD) : transparent);
+                                    border-width: root.guided-step == item.step_index ? 1px : 0px;
+                                    border-color: #00AFDD;
+                                    step-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.guided-step-selected(item.step_index); }
+                                    }
+                                    HorizontalLayout {
+                                        padding: 8px;
+                                        spacing: 8px;
+                                        Text {
+                                            text: item.status_symbol;
+                                            font-size: 13px;
+                                            font-weight: 700;
+                                            color: item.status_kind == 0
+                                                ? (root.dark-mode ? #7CE6AA : #156E3B)
+                                                : item.status_kind == 1
+                                                    ? (root.dark-mode ? #FFC574 : #8F4A00)
+                                                    : item.status_kind == 2
+                                                        ? (root.dark-mode ? #FF9C92 : #A4281D)
+                                                        : (root.dark-mode ? #9FB4CC : #526685);
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            Text {
+                                                text: item.title;
+                                                font-size: 12px;
+                                                font-weight: 700;
+                                                color: root.dark-mode ? #FFFFFF : #0B1221;
+                                                wrap: word-wrap;
+                                            }
+                                            Text {
+                                                text: item.status_label;
+                                                font-size: 11px;
+                                                color: root.dark-mode ? #AFC5DF : #2E3D55;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right column: active step
+                        SectionCard {
+                            horizontal-stretch: 1;
+                            dark-mode: root.dark-mode;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 12px;
+
+                                // Step 0: Screen colors
+                                if root.guided-step == 0: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 1 / 8 — Contrôle visuel de l'écran"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    Text {
+                                        text: "Affichez successivement Blanc, Noir, Rouge, Vert et Bleu pour repérer des pixels figés, taches blanches ou traits anormaux. Aucun clignotement rapide n'est utilisé.";
+                                        font-size: 13px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap;
+                                    }
+                                    PrimaryButton {
+                                        label: "Ouvrir l'affichage plein format (Échap pour quitter)";
+                                        dark-mode: root.dark-mode;
+                                        clicked => {
+                                            root.screen-color-index = 0;
+                                            root.screen-overlay-active = true;
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Écran uniforme OK"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(0, 0, "Couleurs unies inspectées visuellement."); } }
+                                        PrimaryButton { label: "✕ Défaut visible"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(0, 1, "Défaut d'affichage observé."); } }
+                                        SecondaryButton { label: "Passer cette étape"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(0, 3, "Étape passée par l'utilisateur."); } }
+                                    }
+                                }
+
+                                // Step 1: Keyboard AZERTY / QWERTY
+                                if root.guided-step == 1: VerticalLayout {
+                                    spacing: 10px;
+                                    HorizontalLayout {
+                                        spacing: 10px;
+                                        Text { text: "Étape 2 / 8 — Clavier visuel (" + root.keyboard-tested-count + " / " + root.keyboard-total-count + " touches)"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; horizontal-stretch: 1; }
+                                        SecondaryButton {
+                                            label: root.keyboard-qwerty ? "Basculer vers AZERTY" : "Basculer vers QWERTY";
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.kbd-layout-toggled(!root.keyboard-qwerty); }
+                                        }
+                                        SecondaryButton {
+                                            label: "Réinitialiser";
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.kbd-reset(); }
+                                        }
+                                    }
+                                    Text {
+                                        text: "Cliquez dans le cadre ci-dessous puis appuyez sur chaque touche : elle devient verte sans jamais enregistrer d'historique de frappe. " + (root.keyboard-last-key != "" ? "Dernière touche détectée : " + root.keyboard-last-key : "");
+                                        font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                                    }
+
+                                    kbd-box := Rectangle {
+                                        border-radius: 8px;
+                                        border-width: 2px;
+                                        border-color: kbd-focus.has-focus ? #00AFDD : (root.dark-mode ? #2C4164 : #9CB8D4);
+                                        background: root.dark-mode ? #0D1628 : #F6FAFF;
+
+                                        kbd-focus := FocusScope {
+                                            key-pressed(event) => {
+                                                root.kbd-key-pressed(event.text);
+                                                return accept;
+                                            }
+                                        }
+
+                                        TouchArea {
+                                            clicked => { kbd-focus.focus(); }
+                                        }
+
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            spacing: 5px;
+                                            Text {
+                                                text: kbd-focus.has-focus ? "Capture clavier active (fenêtre au premier plan)" : "Cliquez ici pour activer le test clavier";
+                                                font-size: 11px;
+                                                font-weight: 700;
+                                                color: kbd-focus.has-focus ? (root.dark-mode ? #7CE6AA : #156E3B) : #B25E00;
+                                            }
+                                            for row in [root.kbd-row-0, root.kbd-row-1, root.kbd-row-2, root.kbd-row-3, root.kbd-row-4]: HorizontalLayout {
+                                                spacing: 4px;
+                                                for k in row: Rectangle {
+                                                    height: 30px;
+                                                    horizontal-stretch: k.width_tenths;
+                                                    border-radius: 5px;
+                                                    border-width: 1px;
+                                                    background: k.tested
+                                                        ? #1B8A4B
+                                                        : (root.dark-mode ? #1B2C4A : #FFFFFF);
+                                                    border-color: k.tested
+                                                        ? #1B8A4B
+                                                        : (root.dark-mode ? #38527C : #B9CBE0);
+                                                    Text {
+                                                        text: k.label;
+                                                        font-size: 11px;
+                                                        font-weight: 700;
+                                                        color: k.tested ? #FFFFFF : (root.dark-mode ? #EBF3FB : #0B1221);
+                                                        horizontal-alignment: center;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Clavier validé"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(1, 0, "Touches testées sans blocage (" + root.keyboard-tested-count + " touches)."); } }
+                                        PrimaryButton { label: "✕ Touche défaillante"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(1, 1, "Une ou plusieurs touches n'ont pas répondu."); } }
+                                        SecondaryButton { label: "Passer"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(1, 3, "Étape passée."); } }
+                                    }
+                                }
+
+                                // Step 2: Pointer / Touchpad
+                                if root.guided-step == 2: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 3 / 8 — Pavé tactile et souris"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    Text {
+                                        text: "Si vous testez un portable, vérifiez bien le pavé tactile intégré (pas uniquement une souris USB externe).";
+                                        font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        SecondaryButton { label: "Je teste le pavé tactile intégré"; active: root.pointer-testing-touchpad; dark-mode: root.dark-mode; clicked => { root.pointer-testing-touchpad = true; } }
+                                        SecondaryButton { label: "Je teste une souris externe"; active: !root.pointer-testing-touchpad; dark-mode: root.dark-mode; clicked => { root.pointer-testing-touchpad = false; } }
+                                    }
+                                    Rectangle {
+                                        height: 120px;
+                                        border-radius: 8px;
+                                        border-width: 1px;
+                                        border-color: #0088C3;
+                                        background: root.dark-mode ? #0D1628 : #EEF6FD;
+                                        TouchArea {
+                                            moved => { root.pointer-move-count += 1; }
+                                            pointer-event(event) => {
+                                                if (event.kind == PointerEventKind.down) {
+                                                    if (event.button == PointerEventButton.left) { root.pointer-left-clicked = true; }
+                                                    if (event.button == PointerEventButton.right) { root.pointer-right-clicked = true; }
+                                                    if (event.button == PointerEventButton.middle) { root.pointer-middle-clicked = true; }
+                                                }
+                                            }
+                                            scroll-event(event) => {
+                                                root.pointer-scrolled = true;
+                                                return accept;
+                                            }
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            spacing: 4px;
+                                            Text {
+                                                text: "Zone de test : déplacez le curseur, cliquez gauche, droit et défilez avec deux doigts ou la molette";
+                                                font-size: 13px; font-weight: 700; color: root.dark-mode ? #FFFFFF : #003C8A;
+                                                horizontal-alignment: center;
+                                            }
+                                            Text {
+                                                text: "Mouvements : " + root.pointer-move-count
+                                                    + " · Clic G : " + (root.pointer-left-clicked ? "✓" : "—")
+                                                    + " · Clic D : " + (root.pointer-right-clicked ? "✓" : "—")
+                                                    + " · Molette/Défilement : " + (root.pointer-scrolled ? "✓" : "—");
+                                                font-size: 12px; color: root.dark-mode ? #7CE6AA : #156E3B;
+                                                horizontal-alignment: center;
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton {
+                                            label: root.pointer-testing-touchpad ? "✓ Pavé tactile validé" : "✓ Souris externe validée";
+                                            dark-mode: root.dark-mode;
+                                            clicked => {
+                                                root.guided-mark-outcome(2, 0,
+                                                    (root.pointer-testing-touchpad ? "Pavé tactile intégré" : "Souris externe") + " testé (G/D/défilement).");
+                                            }
+                                        }
+                                        PrimaryButton { label: "✕ Problème observé"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(2, 1, "Curseur instable ou bouton inactif."); } }
+                                        SecondaryButton { label: "Passer"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(2, 3, "Étape passée."); } }
+                                    }
+                                }
+
+                                // Step 3: Audio L/R
+                                if root.guided-step == 3: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 4 / 8 — Audio stéréo (haut-parleurs & prise casque)"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    Text {
+                                        text: "Jouez un signal doux à gauche puis à droite (aucun son strident). Vérifiez ensuite avec un casque si la prise jack est utile.";
+                                        font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "Jouer Gauche (440 Hz)"; dark-mode: root.dark-mode; clicked => { root.audio-play-channel(0); } }
+                                        PrimaryButton { label: "Jouer Droite (523 Hz)"; dark-mode: root.dark-mode; clicked => { root.audio-play-channel(1); } }
+                                        SecondaryButton { label: "Jouer Stéréo (Les deux)"; dark-mode: root.dark-mode; clicked => { root.audio-play-channel(2); } }
+                                    }
+                                    Text { text: root.audio-feedback; font-size: 12px; font-weight: 600; color: root.dark-mode ? #00AFDD : #0088C3; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Son clair G/D OK"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(3, 0, "Voies gauche et droite audibles sans saturation."); } }
+                                        PrimaryButton { label: "✕ Voie muette / grésillement"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(3, 1, "Défaut audio observé."); } }
+                                        SecondaryButton { label: "Passer"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(3, 3, "Étape passée."); } }
+                                    }
+                                }
+
+                                // Step 4: Microphone
+                                if root.guided-step == 4: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 5 / 8 — Microphone (consentement explicite, RAM uniquement)"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    CheckBox {
+                                        text: "J'autorise LAME Scalpel à mesurer le niveau du microphone pendant 1,4 s (en mémoire vive, zéro fichier enregistré).";
+                                        checked <=> root.mic-consent-given;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 10px;
+                                        PrimaryButton {
+                                            label: "Mesurer le niveau du micro (1,4 s)";
+                                            enabled: root.mic-consent-given;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.mic-measure-clicked(); }
+                                        }
+                                        Text {
+                                            text: "Niveau crête détecté : " + root.mic-level-percent + " %";
+                                            font-size: 13px; font-weight: 700; color: root.dark-mode ? #FFFFFF : #0B1221;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 14px;
+                                        border-radius: 7px;
+                                        background: root.dark-mode ? #1B2C4A : #E2ECF7;
+                                        Rectangle {
+                                            x: 0px;
+                                            y: 0px;
+                                            height: 14px;
+                                            border-radius: 7px;
+                                            width: parent.width * (root.mic-level-percent / 100.0);
+                                            background: root.mic-level-percent > 4 ? #1B8A4B : #0088C3;
+                                        }
+                                    }
+                                    Text { text: root.mic-feedback; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Micro réactif OK"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(4, 0, "Microphone testé (" + root.mic-level-percent + " % crête)."); } }
+                                        PrimaryButton { label: "✕ Micro inactif"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(4, 1, "Aucun signal microphone capté."); } }
+                                        SecondaryButton { label: "Passer / Indisponible"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(4, 3, "Étape passée."); } }
+                                    }
+                                }
+
+                                // Step 5: Webcam
+                                if root.guided-step == 5: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 6 / 8 — Webcam (consentement explicite, aperçu temporaire)"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    CheckBox {
+                                        text: "J'autorise la capture d'une image de contrôle en mémoire vive (caméra refermée aussitôt, aucune image enregistrée sur disque).";
+                                        checked <=> root.webcam-consent-given;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton {
+                                            label: "Capturer un aperçu ponctuel";
+                                            enabled: root.webcam-consent-given;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.webcam-capture-clicked(); }
+                                        }
+                                        if root.webcam-has-preview: SecondaryButton {
+                                            label: "Effacer l'aperçu";
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.webcam-clear-clicked(); }
+                                        }
+                                    }
+                                    if root.webcam-has-preview: Rectangle {
+                                        height: 190px;
+                                        border-radius: 8px;
+                                        background: #0B1221;
+                                        Image {
+                                            source: root.webcam-preview-image;
+                                            image-fit: contain;
+                                            width: 100%;
+                                            height: 100%;
+                                        }
+                                    }
+                                    Text { text: root.webcam-feedback; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Image webcam OK"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(5, 0, "Aperçu webcam validé visuellement."); } }
+                                        PrimaryButton { label: "✕ Problème / Voile"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(5, 1, "Webcam non fonctionnelle ou image défectueuse."); } }
+                                        SecondaryButton { label: "Passer / Indisponible"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(5, 3, "Étape passée."); } }
+                                    }
+                                }
+
+                                // Step 6: USB ports (use a 2nd USB stick)
+                                if root.guided-step == 6: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 7 / 8 — Ports USB (avec une 2e clé)"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    Rectangle {
+                                        border-radius: 8px;
+                                        border-width: 1px;
+                                        border-color: #B25E00;
+                                        background: root.dark-mode ? #382510 : #FDF3E7;
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            Text {
+                                                text: "IMPORTANT : Ne retirez jamais la clé USB sur laquelle tourne LAME Scalpel. Utilisez une deuxième clé ou une souris USB pour tester les autres ports.";
+                                                font-size: 12px; font-weight: 700; color: root.dark-mode ? #FFC574 : #8F4A00; wrap: word-wrap;
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton {
+                                            label: root.usb-watch-active ? "Surveillance USB active..." : "Surveiller les branchements USB";
+                                            enabled: !root.usb-watch-active;
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.usb-watch-start(); }
+                                        }
+                                        if root.usb-watch-active: SecondaryButton {
+                                            label: "Arrêter l'écoute";
+                                            dark-mode: root.dark-mode;
+                                            clicked => { root.usb-watch-stop(); }
+                                        }
+                                    }
+                                    Text { text: root.usb-feedback; font-size: 12px; font-weight: 600; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Ports USB testés OK"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(6, 0, "Insertion USB reconnue sur les ports essayés."); } }
+                                        PrimaryButton { label: "✕ Port muet / faux contact"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(6, 1, "Port USB inactif ou instable."); } }
+                                        SecondaryButton { label: "Passer"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(6, 3, "Étape passée."); } }
+                                    }
+                                }
+
+                                // Step 7: Physical, hinges, ports & charger
+                                if root.guided-step == 7: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Étape 8 / 8 — Châssis, charnières et chargeur"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    Text {
+                                        text: "Vérifiez manuellement :\n• Jeu ou craquement des charnières en ouvrant/fermant l'écran lentement (aucun scintillement).\n• Vis manquantes, coque fêlée ou déformée, traces de liquide près du clavier.\n• État du câble chargeur : pas de coupure ni besoin de tordre l'embout pour garder la charge.\n\nÉtat secteur / batterie lu par Windows : " + root.physical-charger-summary;
+                                        font-size: 12px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        PrimaryButton { label: "✓ Châssis & chargeur conformes"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(7, 0, "Châssis, charnières et chargeur vérifiés."); } }
+                                        PrimaryButton { label: "⚠ Point à surveiller"; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(7, 2, "Détail physique à préciser avec le vendeur."); } }
+                                        PrimaryButton { label: "✕ Défaut physique"; danger: true; dark-mode: root.dark-mode; clicked => { root.guided-mark-outcome(7, 1, "Faux contact chargeur ou dommage châssis."); } }
+                                    }
+                                }
+
+                                // Navigation Prev / Next
+                                Rectangle { height: 1px; background: root.dark-mode ? #293D61 : #DCE7F3; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    SecondaryButton {
+                                        label: "← Précédent";
+                                        enabled: root.guided-step > 0;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.guided-step-selected(root.guided-step - 1); }
+                                    }
+                                    SecondaryButton {
+                                        label: "Suivant →";
+                                        enabled: root.guided-step < 7;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.guided-step-selected(root.guided-step + 1); }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    SecondaryButton {
+                                        label: "Voir le rapport";
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.active-tab = 5; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // --- SUBMODE 1: BOUNDED ACTIVE CHECKS (LOT 2) ---
+                    if root.inspection-submode == 1: VerticalLayout {
+                        spacing: 10px;
+                        SectionCard {
+                            dark-mode: root.dark-mode;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 8px;
+                                Text {
+                                    text: "Vérifications actives bornées et annulables (sans surcharge dangereuse)";
+                                    font-size: 15px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A;
+                                }
+                                Text {
+                                    text: "Ces contrôles sont strictement plafonnés : CPU <= 10 s, RAM <= 128 Mio, Disque <= 32 Mio en dossier temporaire utilisateur. Aucun test lourd de torture GPU 3D n'est lancé pour éviter toute chauffe ou usure inutile.";
+                                    font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                                }
+                                if root.active-check-running: HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: root.active-check-progress; font-size: 13px; font-weight: 700; color: #00AFDD; vertical-alignment: center; horizontal-stretch: 1; }
+                                    PrimaryButton { label: "Arrêter immédiatement"; danger: true; dark-mode: root.dark-mode; clicked => { root.active-check-cancel(); } }
+                                }
+                            }
+                        }
+
+                        for chk in root.active-checks: SectionCard {
+                            dark-mode: root.dark-mode;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: chk.title; font-size: 14px; font-weight: 700; color: root.dark-mode ? #FFFFFF : #0B1221; horizontal-stretch: 1; vertical-alignment: center; }
+                                    StatusPill { symbol: chk.status_symbol; label: chk.status_label; kind: chk.status_kind; dark-mode: root.dark-mode; }
+                                    PrimaryButton {
+                                        label: "Lancer";
+                                        enabled: !root.active-check-running;
+                                        dark-mode: root.dark-mode;
+                                        clicked => { root.active-check-start(chk.test_id); }
+                                    }
+                                }
+                                Text { text: chk.summary; font-size: 12px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap; }
+                                if chk.evidence != "": Text { text: "Détails : " + chk.evidence; font-size: 11px; color: root.dark-mode ? #9FB7D3 : #4C637E; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                }
+
+                // =========================================================
+                // TAB 2: MON PC (INVENTAIRE & JOURNAUX PASSIFS)
+                // =========================================================
+                if root.active-tab == 2: VerticalLayout {
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: "Ce que LAME Scalpel voit sur ce PC (lecture seule)";
+                            font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A;
+                            horizontal-stretch: 1; vertical-alignment: center;
+                        }
+                        SecondaryButton {
+                            label: root.show-technical-details ? "Masquer les détails avancés" : "Afficher emplacements RAM, volumes, journaux 30 j";
+                            dark-mode: root.dark-mode;
+                            clicked => { root.show-technical-details = !root.show-technical-details; }
+                        }
+                    }
+
+                    for card in root.hardware-cards: HardwareCard {
+                        data: card;
+                        dark-mode: root.dark-mode;
+                        show-details: true;
+                    }
+
+                    if root.show-technical-details: SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            Text {
+                                text: "Journaux Windows 30 j, capteurs thermiques et éligibilité Windows 11";
+                                font-size: 14px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A;
+                            }
+                            Text {
+                                text: root.passive-diagnostics-text;
+                                font-size: 12px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap;
+                            }
+                            Rectangle { height: 1px; background: root.dark-mode ? #293D61 : #DCE7F3; }
+                            Text {
+                                text: "Détails techniques SMBIOS / Volumes / PnP";
+                                font-size: 14px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A;
+                            }
+                            Text {
+                                text: root.mon-pc-technical-details;
+                                font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // =========================================================
+                // TAB 3: CONSEILS, USAGES & SIMULATEUR
+                // =========================================================
+                if root.active-tab == 3: VerticalLayout {
+                    spacing: 12px;
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 14px;
+                                OfficialBrandCartouche { }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    Text { text: "Conseils pratiques et pistes d'évolution (Base LAME v" + root.kb-version + ")"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; wrap: word-wrap; }
+                                    Text { text: "Ce qui se passe → ce que ça veut dire → quoi faire sans dépenser ou avant toute dépense."; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                    }
+
+                    for adv in root.advice-cards: SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: adv.title; font-size: 15px; font-weight: 700; color: root.dark-mode ? #FFFFFF : #003C8A; horizontal-stretch: 1; wrap: word-wrap; }
+                                StatusPill { symbol: adv.severity_symbol; label: adv.severity_label; kind: adv.severity_kind; dark-mode: root.dark-mode; }
+                            }
+                            Text { text: "Ce qui se passe : " + adv.happening; font-size: 12px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap; }
+                            Text { text: "Ce que cela veut dire : " + adv.means; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                            Text { text: "Action gratuite d'abord : " + adv.free_action; font-size: 12px; font-weight: 600; color: root.dark-mode ? #7CE6AA : #156E3B; wrap: word-wrap; }
+                            Text { text: "Évolution matérielle possible : " + adv.upgrade_option + " — À vérifier : " + adv.check_before_spending; font-size: 12px; color: root.dark-mode ? #FFC574 : #8F4A00; wrap: word-wrap; }
+                            Text { text: "Source : " + adv.source_label; font-size: 11px; color: root.dark-mode ? #8DB4DB : #4C637E; wrap: word-wrap; }
+                        }
+                    }
+
+                    for oem in root.oem-guides: SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 6px;
+                            Text { text: "Repère modèle : " + oem.family_name; font-size: 14px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            Text { text: oem.summary; font-size: 12px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap; }
+                            Text { text: "À vérifier avant achat : " + oem.check_before_buying; font-size: 12px; font-weight: 600; color: root.dark-mode ? #FFC574 : #8F4A00; wrap: word-wrap; }
+                            Text { text: "Source : " + oem.source_label; font-size: 11px; color: root.dark-mode ? #8DB4DB : #4C637E; wrap: word-wrap; }
+                        }
+                    }
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            Text { text: "Usages concrets estimés pour cette configuration"; font-size: 15px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            for u in root.usage-rows: Rectangle {
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: root.dark-mode ? #24385B : #DFEAF5;
+                                background: root.dark-mode ? #0F192C : #F8FBFF;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text { text: u.title; font-size: 13px; font-weight: 700; color: root.dark-mode ? #FFFFFF : #0B1221; horizontal-stretch: 1; }
+                                        StatusPill { symbol: u.verdict_symbol; label: u.verdict_label; kind: u.verdict_kind; dark-mode: root.dark-mode; }
+                                    }
+                                    Text { text: u.explanation + " Exemples : " + u.examples; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                    Text { text: "Alternatives légères : " + u.alternatives + " · " + u.internet_note; font-size: 11px; color: root.dark-mode ? #9FB7D3 : #4C637E; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                    }
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            Text { text: "Simulateur honnête d'évolution (aucun % ni prix inventé)"; font-size: 15px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                SecondaryButton { label: "Actions gratuites"; active: root.selected-upgrade-idx == 0; dark-mode: root.dark-mode; clicked => { root.upgrade-option-changed(0); } }
+                                SecondaryButton { label: "HDD → SSD"; active: root.selected-upgrade-idx == 1; dark-mode: root.dark-mode; clicked => { root.upgrade-option-changed(1); } }
+                                SecondaryButton { label: "+4 Go RAM"; active: root.selected-upgrade-idx == 2; dark-mode: root.dark-mode; clicked => { root.upgrade-option-changed(2); } }
+                                SecondaryButton { label: "+8 Go RAM"; active: root.selected-upgrade-idx == 3; dark-mode: root.dark-mode; clicked => { root.upgrade-option-changed(3); } }
+                            }
+                            Text { text: "Faisabilité : " + root.sim-feasibility; font-size: 12px; font-weight: 700; color: root.dark-mode ? #FFC574 : #8F4A00; wrap: word-wrap; }
+                            Text { text: root.sim-before + "  →  " + root.sim-after; font-size: 12px; color: root.dark-mode ? #FFFFFF : #0B1221; wrap: word-wrap; }
+                            Text { text: "Ce qui s'améliore : " + root.sim-improves; font-size: 12px; color: root.dark-mode ? #7CE6AA : #156E3B; wrap: word-wrap; }
+                            Text { text: "Ce qui ne change pas : " + root.sim-unchanged; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                            Text { text: "Vérifications nécessaires : " + root.sim-checks; font-size: 12px; color: root.dark-mode ? #9FB7D3 : #4C637E; wrap: word-wrap; }
+                        }
+                    }
+                }
+
+                // =========================================================
+                // TAB 4: COMPARER (VENDEUR + MULTI-PC JSON)
+                // =========================================================
+                if root.active-tab == 4: VerticalLayout {
+                    spacing: 12px;
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            Text { text: "1. Comparer avec ce que le vendeur annonce (tous champs facultatifs)"; font-size: 15px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Modèle annoncé"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        LineEdit { text <=> root.claim-machine; placeholder-text: "ex: HP ProBook 640 G4"; edited => { root.claims-updated(); } }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Processeur annoncé"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        LineEdit { text <=> root.claim-cpu; placeholder-text: "ex: Core i5 8e gén ou Core i5"; edited => { root.claims-updated(); } }
+                                    }
+                                }
+                                VerticalLayout {
+                                    width: 110px;
+                                    spacing: 4px;
+                                    Text { text: "RAM (Go)"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        LineEdit { text <=> root.claim-ram-gb; placeholder-text: "ex: 16"; edited => { root.claims-updated(); } }
+                                    }
+                                }
+                                VerticalLayout {
+                                    width: 130px;
+                                    spacing: 4px;
+                                    Text { text: "Stockage (Go)"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        LineEdit { text <=> root.claim-storage-gb; placeholder-text: "ex: 500"; edited => { root.claims-updated(); } }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Type disque annoncé"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        ComboBox {
+                                            model: ["Non précisé", "SSD", "SSD NVMe", "Disque dur (HDD)"];
+                                            current-index <=> root.claim-storage-type-idx;
+                                            selected => { root.claims-updated(); }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Carte graphique annoncée"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        LineEdit { text <=> root.claim-gpu; placeholder-text: "ex: NVIDIA / dédiée / Intel"; edited => { root.claims-updated(); } }
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text { text: "Batterie neuve annoncée"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        ComboBox {
+                                            model: ["Non précisé", "Oui, batterie neuve", "Non (occasion)"];
+                                            current-index <=> root.claim-battery-new-idx;
+                                            selected => { root.claims-updated(); }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    width: 130px;
+                                    spacing: 4px;
+                                    Text { text: "Prix demandé"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        LineEdit { text <=> root.claim-price-amount; placeholder-text: "ex: 320"; edited => { root.claims-updated(); } }
+                                    }
+                                }
+                                VerticalLayout {
+                                    width: 120px;
+                                    spacing: 4px;
+                                    Text { text: "Devise"; font-size: 11px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; }
+                                    Rectangle {
+                                        border-radius: 6px; border-width: 1px;
+                                        border-color: root.dark-mode ? #486491 : #96B3D1;
+                                        background: root.dark-mode ? #0E172A : #F7FAFF;
+                                        ComboBox {
+                                            model: ["Non précisé", "USD ($)", "CDF (FC)"];
+                                            current-index <=> root.claim-price-currency-idx;
+                                            selected => { root.claims-updated(); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.claim-comparisons.length == 0: Text {
+                                text: "Remplissez un ou plusieurs champs ci-dessus pour comparer objectivement l'annonce et le matériel détecté (500 Go = 465 Gio est reconnu comme normal).";
+                                font-size: 12px; color: root.dark-mode ? #9FB7D3 : #4C637E; wrap: word-wrap;
+                            }
+
+                            for cmp in root.claim-comparisons: Rectangle {
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: root.dark-mode ? #293D61 : #DCE7F3;
+                                background: root.dark-mode ? #0F192C : #F8FBFF;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Text { text: cmp.field + " — Annoncé : « " + cmp.claimed + " » · Détecté : « " + cmp.detected + " »"; font-size: 12px; font-weight: 700; color: root.dark-mode ? #FFFFFF : #0B1221; horizontal-stretch: 1; wrap: word-wrap; }
+                                        StatusPill { symbol: cmp.status_symbol; label: cmp.status_label; kind: cmp.status_kind; dark-mode: root.dark-mode; }
+                                    }
+                                    Text { text: cmp.explanation + " (Source : " + cmp.source + ")"; font-size: 11px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                    }
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: "2. Comparer plusieurs PC (PC actuel + rapports JSON importés)"; font-size: 15px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; horizontal-stretch: 1; vertical-alignment: center; }
+                                SecondaryButton { label: "Importer un rapport JSON"; dark-mode: root.dark-mode; clicked => { root.multi-pc-import-json(); } }
+                                SecondaryButton { label: "Effacer importés"; dark-mode: root.dark-mode; clicked => { root.multi-pc-clear(); } }
+                            }
+                            if root.usage-filter-labels.length > 0: HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: "Usage prioritaire comparé :"; font-size: 12px; font-weight: 600; color: root.dark-mode ? #D2DFEE : #2E3D55; vertical-alignment: center; }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    border-radius: 6px; border-width: 1px;
+                                    border-color: root.dark-mode ? #486491 : #96B3D1;
+                                    background: root.dark-mode ? #0E172A : #F7FAFF;
+                                    ComboBox {
+                                        model: root.usage-filter-labels;
+                                        current-index <=> root.focus-usage-idx;
+                                        selected => { root.multi-pc-focus-changed(root.focus-usage-idx); }
+                                    }
+                                }
+                            }
+                            for pc in root.multi-pc-rows: Rectangle {
+                                border-radius: 7px;
+                                border-width: 1px;
+                                border-color: root.dark-mode ? #293D61 : #DCE7F3;
+                                background: root.dark-mode ? #0F192C : #F8FBFF;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        Text { text: pc.label + " · Prix : " + pc.price_display; font-size: 13px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; horizontal-stretch: 1; }
+                                        Text { text: "Écarts/problèmes relevés : " + pc.alerts_count; font-size: 12px; font-weight: 700; color: pc.alerts_count > 0 ? #B25E00 : #1B8A4B; }
+                                    }
+                                    Text { text: "CPU : " + pc.cpu_summary + " · RAM : " + pc.ram_summary + " · Disque : " + pc.storage_summary; font-size: 12px; color: root.dark-mode ? #FFFFFF : #0B1221; wrap: word-wrap; }
+                                    Text { text: "GPU : " + pc.gpu_summary + " · Batterie : " + pc.battery_summary + " · Tests : " + pc.tests_done_summary; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                    Text { text: "Usage sélectionné : " + pc.focus_usage_summary; font-size: 12px; font-weight: 600; color: root.dark-mode ? #7CE6AA : #156E3B; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =========================================================
+                // TAB 5: RAPPORTS (HTML WHATSAPP + JSON)
+                // =========================================================
+                if root.active-tab == 5: VerticalLayout {
+                    spacing: 12px;
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            Text { text: "Exporter le rapport d'inspection (hors ligne, prêt à partager sur WhatsApp)"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            Text {
+                                text: "Ce rapport exclut strictement toute donnée personnelle : aucun numéro de série, clé produit Windows, adresse MAC, nom de réseau Wi-Fi ou dossier personnel n'est exporté.";
+                                font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text { text: "Libellé facultatif du PC (ex: HP boutique 2) :"; font-size: 12px; font-weight: 600; color: root.dark-mode ? #E3EDF8 : #0B1221; vertical-alignment: center; }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    border-radius: 6px; border-width: 1px;
+                                    border-color: root.dark-mode ? #486491 : #96B3D1;
+                                    background: root.dark-mode ? #0E172A : #F7FAFF;
+                                    LineEdit {
+                                        text <=> root.inspection-label-optional;
+                                        placeholder-text: "ex: PC boutique avenue Lumumba";
+                                        edited => { root.context-changed(); }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                PrimaryButton { label: "Exporter le rapport HTML (WhatsApp / navigateur)"; dark-mode: root.dark-mode; clicked => { root.export-html-report-clicked(); } }
+                                SecondaryButton { label: "Exporter le rapport JSON (comparaison multi-PC)"; dark-mode: root.dark-mode; clicked => { root.export-json-report-clicked(); } }
+                            }
+                            if root.report-export-feedback != "": Text {
+                                text: root.report-export-feedback;
+                                font-size: 12px; font-weight: 700; color: root.dark-mode ? #7CE6AA : #156E3B; wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 6px;
+                            Text { text: "Synthèse du rapport courant"; font-size: 14px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            Text { text: root.report-preview-text; font-size: 12px; color: root.dark-mode ? #E3EDF8 : #0B1221; wrap: word-wrap; }
+                        }
+                    }
+                }
+
+                // =========================================================
+                // TAB 6: PARAMÈTRES & À PROPOS
+                // =========================================================
+                if root.active-tab == 6: VerticalLayout {
+                    spacing: 12px;
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            Text { text: "Paramètres d'affichage et confidentialité"; font-size: 16px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                SecondaryButton { label: root.dark-mode ? "Passer en thème clair" : "Passer en thème sombre"; dark-mode: root.dark-mode; clicked => { root.dark-mode = !root.dark-mode; } }
+                                PrimaryButton { label: "Effacer saisies vendeur & résultats de session"; danger: true; dark-mode: root.dark-mode; clicked => { root.reset-session(); } }
+                            }
+                            Text {
+                                text: "Mode de fonctionnement : " + (root.portable-mode ? "Portable USB (.portable détecté — aucune trace volontaire sur le PC inspecté)" : "Standard (aucun fichier écrit hors export explicite ou test disque temporaire)") + "\n" + root.renderer-label + "\nVersion application : " + root.app-version + " · Base de connaissances locale : " + root.kb-version;
+                                font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    SectionCard {
+                        dark-mode: root.dark-mode;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 14px;
+                                OfficialBrandCartouche { }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    Text { text: "LAME Scalpel — LAME informatique (Bukavu, Sud-Kivu, RDC)"; font-size: 15px; font-weight: 700; color: root.dark-mode ? #00AFDD : #003C8A; }
+                                    Text { text: "On répare, on conseille, on simplifie · Outil d'inspection 100 % hors ligne."; font-size: 12px; color: root.dark-mode ? #FFFFFF : #0B1221; }
+                                    Text { text: "Cet outil présente des relevés techniques factuels. Il ne fournit ni score magique, ni certificat de garantie, ni accusation de fraude. Code tiers et notice de licence disponibles dans THIRD_PARTY_LICENSES.md."; font-size: 12px; color: root.dark-mode ? #D2DFEE : #2E3D55; wrap: word-wrap; }
+                                }
+                            }
+                            Rectangle { height: 1px; background: root.dark-mode ? #293D61 : #DCE7F3; }
+                            AboutSlint { }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom persistent status bar
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: root.status-toast != "" ? root.status-toast : "Lecture seule hors ligne — droits standard suffisants";
+                font-size: 11px;
+                color: root.dark-mode ? #AFC5DF : #2E3D55;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: "LAME informatique · v" + root.app-version;
+                font-size: 11px;
+                font-weight: 600;
+                color: root.dark-mode ? #8DB4DB : #4C637E;
+            }
+        }
+    }
+
+    // =========================================================
+    // FULL-WINDOW SOLID SCREEN COLOR OVERLAY (STEP 0)
+    // =========================================================
+    if root.screen-overlay-active: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        background: root.screen-color-index == 0
+            ? #FFFFFF
+            : root.screen-color-index == 1
+                ? #000000
+                : root.screen-color-index == 2
+                    ? #D60000
+                    : root.screen-color-index == 3
+                        ? #009B3A
+                        : #004FE0;
+
+        FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.screen-overlay-active = false;
+                    return accept;
+                }
+                if (event.text == " " || event.text == Key.RightArrow) {
+                    root.screen-color-index = Math.mod(root.screen-color-index + 1, 5);
+                    return accept;
+                }
+                return accept;
+            }
+        }
+
+        TouchArea {
+            clicked => {
+                root.screen-color-index = Math.mod(root.screen-color-index + 1, 5);
+            }
+        }
+
+        Rectangle {
+            x: parent.width - self.width - 20px;
+            y: parent.height - self.height - 20px;
+            width: 340px;
+            height: 78px;
+            border-radius: 10px;
+            background: #0B1221CC;
+            border-width: 1px;
+            border-color: #FFFFFF;
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Text {
+                    text: "Couleur " + (root.screen-color-index + 1) + " / 5 — Vérifiez pixels ou taches";
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: #FFFFFF;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    PrimaryButton {
+                        label: "Suivante (Espace)";
+                        dark-mode: true;
+                        clicked => { root.screen-color-index = Math.mod(root.screen-color-index + 1, 5); }
+                    }
+                    PrimaryButton {
+                        label: "Fermer (Échap)";
+                        danger: true;
+                        dark-mode: true;
+                        clicked => { root.screen-overlay-active = false; }
+                    }
+                }
+            }
+        }
+    }
+}

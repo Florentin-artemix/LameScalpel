@@ -1,0 +1,10 @@
+[package]
+name = "lame-scalpel-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Logique métier pure de LAME Scalpel (types, formatage, comparaison annonce et statuts sans dépendance OS/UI)"
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
