@@ -122,100 +122,11 @@ fn read_smbios_memory_details() -> SmbiosMemoryParsed {
         let strings_slice = &table[pos + rec_len..str_pos.min(table.len())];
 
         match rec_type {
-            // Type 16: Physical Memory Array (Location == 0x03 System board)
-            16 if rec_len >= 15 => {
-                let location = formatted[4];
-                if location == 0x03 {
-                    let max_kb = u32::from_le_bytes([
-                        formatted[7],
-                        formatted[8],
-                        formatted[9],
-                        formatted[10],
-                    ]);
-                    if max_kb != 0x8000_0000 && max_kb > 0 {
-                        parsed.max_capacity_bytes = Some(u64::from(max_kb).saturating_mul(1024));
-                    } else if rec_len >= 23 {
-                        let ext_bytes = u64::from_le_bytes([
-                            formatted[15],
-                            formatted[16],
-                            formatted[17],
-                            formatted[18],
-                            formatted[19],
-                            formatted[20],
-                            formatted[21],
-                            formatted[22],
-                        ]);
-                        if ext_bytes > 0 {
-                            parsed.max_capacity_bytes = Some(ext_bytes);
-                        }
-                    }
-                    let num_devices = u16::from_le_bytes([formatted[13], formatted[14]]);
-                    if num_devices > 0 && num_devices <= 64 {
-                        parsed.total_slots = Some(u32::from(num_devices));
-                    }
-                }
-            }
-            // Type 17: Memory Device
+            16 if rec_len >= 15 => parse_smbios_type16(formatted, &mut parsed),
             17 if rec_len >= 21 => {
-                let size_raw = u16::from_le_bytes([formatted[12], formatted[13]]);
-                let size_bytes = if size_raw == 0 || size_raw == 0xFFFF {
-                    None
-                } else if size_raw == 0x7FFF && rec_len >= 32 {
-                    let ext_mb = u32::from_le_bytes([
-                        formatted[28],
-                        formatted[29],
-                        formatted[30],
-                        formatted[31],
-                    ]) & 0x7FFF_FFFF;
-                    (ext_mb > 0).then_some(u64::from(ext_mb) * 1024 * 1024)
-                } else if (size_raw & 0x8000) != 0 {
-                    // Size in KiB
-                    let kb = u64::from(size_raw & 0x7FFF);
-                    Some(kb * 1024)
-                } else {
-                    // Size in MiB
-                    Some(u64::from(size_raw) * 1024 * 1024)
-                };
-
-                let populated = size_bytes.is_some();
-                let form_code = formatted[14];
-                let locator_idx = formatted[16];
-                let mem_type_code = formatted[18];
-
-                let locator = read_smbios_string(strings_slice, locator_idx)
-                    .unwrap_or_else(|| format!("Slot {}", parsed.slots.len() + 1));
-
-                let speed_mts = if rec_len >= 34 {
-                    let conf = u16::from_le_bytes([formatted[32], formatted[33]]);
-                    if conf > 0 && conf < 0xFFFF {
-                        Some(u32::from(conf))
-                    } else {
-                        let base_spd = u16::from_le_bytes([formatted[21], formatted[22]]);
-                        (base_spd > 0 && base_spd < 0xFFFF).then_some(u32::from(base_spd))
-                    }
-                } else if rec_len >= 23 {
-                    let base_spd = u16::from_le_bytes([formatted[21], formatted[22]]);
-                    (base_spd > 0 && base_spd < 0xFFFF).then_some(u32::from(base_spd))
-                } else {
-                    None
-                };
-
-                let memory_type = smbios_memory_type(mem_type_code).map(str::to_string);
-                let form_factor = smbios_form_factor(form_code).map(str::to_string);
-                let is_soldered_hint =
-                    form_code == 0x0B || matches!(mem_type_code, 0x1B | 0x1C | 0x1D | 0x1E | 0x23);
-
-                parsed.slots.push(MemorySlotInfo {
-                    locator,
-                    populated,
-                    size_bytes,
-                    memory_type,
-                    form_factor,
-                    configured_speed_mts: speed_mts,
-                    is_soldered_hint,
-                });
+                parse_smbios_type17(formatted, strings_slice, &mut parsed);
             }
-            127 => break, // End-of-table
+            127 => break,
             _ => {}
         }
 
@@ -223,6 +134,82 @@ fn read_smbios_memory_details() -> SmbiosMemoryParsed {
     }
 
     parsed
+}
+
+fn parse_smbios_type16(formatted: &[u8], parsed: &mut SmbiosMemoryParsed) {
+    if formatted[4] != 0x03 {
+        return; // Only System Board Physical Memory Array
+    }
+    let max_kb = u32::from_le_bytes([formatted[7], formatted[8], formatted[9], formatted[10]]);
+    if max_kb != 0x8000_0000 && max_kb > 0 {
+        parsed.max_capacity_bytes = Some(u64::from(max_kb).saturating_mul(1024));
+    } else if formatted.len() >= 23 {
+        let ext_bytes = u64::from_le_bytes([
+            formatted[15],
+            formatted[16],
+            formatted[17],
+            formatted[18],
+            formatted[19],
+            formatted[20],
+            formatted[21],
+            formatted[22],
+        ]);
+        if ext_bytes > 0 {
+            parsed.max_capacity_bytes = Some(ext_bytes);
+        }
+    }
+    let num_devices = u16::from_le_bytes([formatted[13], formatted[14]]);
+    if num_devices > 0 && num_devices <= 64 {
+        parsed.total_slots = Some(u32::from(num_devices));
+    }
+}
+
+fn parse_smbios_type17(formatted: &[u8], strings: &[u8], parsed: &mut SmbiosMemoryParsed) {
+    let rec_len = formatted.len();
+    let size_raw = u16::from_le_bytes([formatted[12], formatted[13]]);
+    let size_bytes = if size_raw == 0 || size_raw == 0xFFFF {
+        None
+    } else if size_raw == 0x7FFF && rec_len >= 32 {
+        let ext_mb =
+            u32::from_le_bytes([formatted[28], formatted[29], formatted[30], formatted[31]])
+                & 0x7FFF_FFFF;
+        (ext_mb > 0).then_some(u64::from(ext_mb) * 1024 * 1024)
+    } else if (size_raw & 0x8000) != 0 {
+        Some(u64::from(size_raw & 0x7FFF) * 1024)
+    } else {
+        Some(u64::from(size_raw) * 1024 * 1024)
+    };
+
+    let form_code = formatted[14];
+    let mem_type_code = formatted[18];
+    let locator = read_smbios_string(strings, formatted[16])
+        .unwrap_or_else(|| format!("Slot {}", parsed.slots.len() + 1));
+
+    let speed_mts = if rec_len >= 34 {
+        let conf = u16::from_le_bytes([formatted[32], formatted[33]]);
+        if conf > 0 && conf < 0xFFFF {
+            Some(u32::from(conf))
+        } else {
+            let base = u16::from_le_bytes([formatted[21], formatted[22]]);
+            (base > 0 && base < 0xFFFF).then_some(u32::from(base))
+        }
+    } else if rec_len >= 23 {
+        let base = u16::from_le_bytes([formatted[21], formatted[22]]);
+        (base > 0 && base < 0xFFFF).then_some(u32::from(base))
+    } else {
+        None
+    };
+
+    parsed.slots.push(MemorySlotInfo {
+        locator,
+        populated: size_bytes.is_some(),
+        size_bytes,
+        memory_type: smbios_memory_type(mem_type_code).map(str::to_string),
+        form_factor: smbios_form_factor(form_code).map(str::to_string),
+        configured_speed_mts: speed_mts,
+        is_soldered_hint: form_code == 0x0B
+            || matches!(mem_type_code, 0x1B | 0x1C | 0x1D | 0x1E | 0x23),
+    });
 }
 
 fn read_smbios_string(strings: &[u8], index: u8) -> Option<String> {

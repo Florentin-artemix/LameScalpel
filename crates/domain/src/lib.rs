@@ -11,7 +11,8 @@ pub mod types;
 
 pub use compare::{ClaimComparisonRow, ClaimMatchStatus, compare_vendor_claims};
 pub use format::{
-    compute_battery_capacity_percent, format_capacity_dual, format_decimal_fr, format_mhz,
+    compute_battery_capacity_percent, format_capacity_dual, format_decimal_fr, format_machine_name,
+    format_mhz,
 };
 pub use summary::{
     ComponentCardSummary, summarize_battery, summarize_cpu, summarize_disks, summarize_display,

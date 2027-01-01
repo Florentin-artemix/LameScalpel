@@ -1,0 +1,72 @@
+// Centralized LAME informatique brand tokens, neutrals, semantic states, and spacing/type scales.
+// Official brand identity: #003C8A, #0088C3, #00AFDD, #0B1221, #FFFFFF.
+
+export global Theme {
+    in-out property <bool> dark-mode: false;
+
+    // Official brand colors
+    out property <color> brand-navy: #003C8A;
+    out property <color> brand-blue: #0088C3;
+    out property <color> brand-cyan: #00AFDD;
+    out property <color> brand-ink: #0B1221;
+    out property <color> brand-white: #FFFFFF;
+
+    // Neutral surfaces
+    out property <color> bg-canvas: dark-mode ? #0B1221 : #F4F7FB;
+    out property <color> bg-surface: dark-mode ? #131E34 : #FFFFFF;
+    out property <color> bg-surface-subtle: dark-mode ? #1A2842 : #EEF4FA;
+    out property <color> bg-hover: dark-mode ? #203150 : #E4EFFA;
+
+    // Borders & dividers
+    out property <color> border: dark-mode ? #2A3F63 : #C9D9EB;
+    out property <color> divider: dark-mode ? #233554 : #DCE7F3;
+
+    // Text (AA >= 4.5:1 on corresponding surface)
+    out property <color> text-primary: dark-mode ? #FFFFFF : #0B1221;
+    out property <color> text-secondary: dark-mode ? #D2DFEE : #2E3D55;
+    out property <color> text-muted: dark-mode ? #9FB7D3 : #4C637E;
+    out property <color> text-heading: dark-mode ? #00AFDD : #003C8A;
+    out property <color> text-accent: dark-mode ? #00AFDD : #0088C3;
+
+    // Interactive focus & disabled states
+    out property <color> focus-ring: dark-mode ? #00AFDD : #003C8A;
+    out property <color> bg-disabled: dark-mode ? #1C2A42 : #E4ECF4;
+    out property <color> text-disabled: dark-mode ? #8FA5C0 : #4C637E;
+
+    // Semantic states (always paired with symbol + French label)
+    out property <color> ok-bg: dark-mode ? #133324 : #E7F6ED;
+    out property <color> ok-fg: dark-mode ? #7CE6AA : #156E3B;
+    out property <color> ok-border: #1B8A4B;
+
+    out property <color> warn-bg: dark-mode ? #3B2610 : #FDF3E7;
+    out property <color> warn-fg: dark-mode ? #FFC574 : #8F4A00;
+    out property <color> warn-border: #B25E00;
+
+    out property <color> err-bg: dark-mode ? #3D191B : #FCECEB;
+    out property <color> err-fg: dark-mode ? #FF9C92 : #A4281D;
+    out property <color> err-border: #C0392B;
+    out property <color> err-solid: #C0392B;
+    out property <color> err-solid-hover: #A4281D;
+    out property <color> err-solid-pressed: #7F1D1D;
+
+    out property <color> neutral-bg: dark-mode ? #1E2C42 : #EDF1F6;
+    out property <color> neutral-fg: dark-mode ? #C9D7E8 : #2E3D55;
+    out property <color> neutral-border: dark-mode ? #516684 : #6B7D94;
+
+    // Single 4px-based spacing scale
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> space-md: 12px;
+    out property <length> space-lg: 16px;
+    out property <length> space-xl: 24px;
+
+    // Unified corner radii
+    out property <length> radius-sm: 4px;
+    out property <length> radius-md: 8px;
+
+    // Four typography roles
+    out property <length> font-title: 18px;
+    out property <length> font-heading: 15px;
+    out property <length> font-body: 13px;
+    out property <length> font-meta: 11px;
+}

@@ -1,0 +1,78 @@
+// Full-window solid color overlay for Step 1 visual screen inspection (White/Black/Red/Green/Blue).
+
+import { Theme } from "./theme.slint";
+import { PrimaryButton } from "./components.slint";
+
+export component ScreenColorOverlay inherits Rectangle {
+    in-out property <bool> active;
+    in-out property <int> color-index;
+
+    x: 0px;
+    y: 0px;
+    width: 100%;
+    height: 100%;
+    background: root.color-index == 0
+        ? #FFFFFF
+        : root.color-index == 1
+            ? #000000
+            : root.color-index == 2
+                ? #D60000
+                : root.color-index == 3
+                    ? #009B3A
+                    : #004FE0;
+
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.active = false;
+                return accept;
+            }
+            if (event.text == " " || event.text == Key.RightArrow) {
+                root.color-index = Math.mod(root.color-index + 1, 5);
+                return accept;
+            }
+            return accept;
+        }
+    }
+
+    TouchArea {
+        clicked => {
+            root.color-index = Math.mod(root.color-index + 1, 5);
+        }
+    }
+
+    Rectangle {
+        x: parent.width - self.width - Theme.space-lg;
+        y: parent.height - self.height - Theme.space-lg;
+        width: 340px;
+        height: 76px;
+        border-radius: Theme.radius-md;
+        background: #0B1221CC;
+        border-width: 1px;
+        border-color: Theme.brand-white;
+
+        VerticalLayout {
+            padding: Theme.space-sm;
+            spacing: Theme.space-xs;
+            Text {
+                text: "Couleur " + (root.color-index + 1) + " / 5 — Vérifiez pixels ou taches";
+                font-size: Theme.font-meta;
+                font-weight: 700;
+                color: Theme.brand-white;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                PrimaryButton {
+                    label: "Suivante (Espace)";
+                    clicked => { root.color-index = Math.mod(root.color-index + 1, 5); }
+                }
+                PrimaryButton {
+                    label: "Fermer (Échap)";
+                    danger: true;
+                    clicked => { root.active = false; }
+                }
+            }
+        }
+    }
+}

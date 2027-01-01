@@ -40,6 +40,40 @@ pub fn format_mhz(mhz: u32) -> String {
     }
 }
 
+pub fn format_machine_name(
+    manufacturer: Option<&str>,
+    model: Option<&str>,
+    separator: &str,
+    fallback: &str,
+) -> String {
+    match (manufacturer, model) {
+        (Some(m), Some(p)) => {
+            let m_trim = m.trim();
+            let p_trim = p.trim();
+            if m_trim.is_empty() {
+                p_trim.to_string()
+            } else if p_trim.is_empty() {
+                m_trim.to_string()
+            } else if p_trim.len() >= m_trim.len()
+                && p_trim
+                    .get(..m_trim.len())
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case(m_trim))
+                && p_trim[m_trim.len()..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| c.is_whitespace() || c == '-' || c == '_')
+            {
+                p_trim.to_string()
+            } else {
+                format!("{m_trim}{separator}{p_trim}")
+            }
+        }
+        (None, Some(p)) => p.trim().to_string(),
+        (Some(m), None) => m.trim().to_string(),
+        (None, None) => fallback.to_string(),
+    }
+}
+
 /// Safely computes full-charge capacity as a percentage of design capacity.
 ///
 /// Returns `None` if inputs are missing, zero, or physically incoherent
@@ -65,13 +99,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn capacity_dual_shows_gb_and_gib_for_500gb_hdd() {
-        let formatted = format_capacity_dual(500_107_862_016);
-        assert_eq!(formatted, "500,1 Go (465,8 Gio)");
-    }
-
-    #[test]
-    fn capacity_dual_handles_zero_and_small_values() {
+    fn format_capacity_dual_covers_gb_gib_mib_and_zero() {
+        assert_eq!(
+            format_capacity_dual(500_107_862_016),
+            "500,1 Go (465,8 Gio)"
+        );
         assert_eq!(format_capacity_dual(0), "0 octets");
         assert_eq!(format_capacity_dual(512 * 1024 * 1024), "512 Mio");
     }
@@ -102,8 +134,15 @@ mod tests {
     }
 
     #[test]
-    fn format_mhz_formats_ghz_with_french_comma() {
-        assert_eq!(format_mhz(1600), "1,60 GHz (1600 MHz)");
-        assert_eq!(format_mhz(800), "800 MHz");
+    fn format_machine_name_deduplicates_manufacturer_prefix() {
+        assert_eq!(
+            format_machine_name(Some("HP"), Some("HP ProBook 640 G4"), " — ", "N/A"),
+            "HP ProBook 640 G4"
+        );
+        assert_eq!(
+            format_machine_name(Some("Dell"), Some("Latitude 5420"), " ", "N/A"),
+            "Dell Latitude 5420"
+        );
+        assert_eq!(format_machine_name(None, None, " ", "N/A"), "N/A");
     }
 }

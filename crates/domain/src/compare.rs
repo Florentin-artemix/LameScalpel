@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::format::{compute_battery_capacity_percent, format_capacity_dual};
+use crate::format::{compute_battery_capacity_percent, format_capacity_dual, format_machine_name};
 use crate::types::{
     BatteryPresence, ClaimedStorageType, DiskKind, HardwareSnapshot, InspectionStatus,
     MeasurementProvenance, VendorClaims,
@@ -92,12 +92,12 @@ pub fn compare_vendor_claims(
 }
 
 fn compare_machine(snapshot: &HardwareSnapshot, claimed: &str) -> ClaimComparisonRow {
-    let detected = match (&snapshot.system.manufacturer, &snapshot.system.model) {
-        (Some(m), Some(p)) => format!("{m} {p}"),
-        (None, Some(p)) => p.clone(),
-        (Some(m), None) => m.clone(),
-        (None, None) => "Modèle non exposé par le firmware".to_string(),
-    };
+    let detected = format_machine_name(
+        snapshot.system.manufacturer.as_deref(),
+        snapshot.system.model.as_deref(),
+        " ",
+        "Modèle non exposé par le firmware",
+    );
 
     let (status, explanation) = if snapshot.system.model.is_none() {
         (

@@ -1,0 +1,217 @@
+// Tab 3 — Conseils: practical recommendations, OEM guides, usage rows, and upgrade simulator.
+
+import { Theme } from "../theme.slint";
+import { AdviceCardUi, OemGuideUi, UsageRowUi } from "../types.slint";
+import {
+    AppDivider,
+    SectionCard,
+    SegmentedOption,
+    StatusPill,
+} from "../components.slint";
+
+export component AdviceView inherits VerticalLayout {
+    in property <string> kb-version;
+    in property <[AdviceCardUi]> advice-cards;
+    in property <[OemGuideUi]> oem-guides;
+    in property <[UsageRowUi]> usage-rows;
+    in-out property <int> selected-upgrade-idx;
+    in property <string> sim-feasibility;
+    in property <string> sim-before;
+    in property <string> sim-after;
+    in property <string> sim-improves;
+    in property <string> sim-unchanged;
+    in property <string> sim-checks;
+
+    callback upgrade-option-changed(int);
+
+    spacing: Theme.space-md;
+
+    VerticalLayout {
+        spacing: 2px;
+        Text {
+            text: "Conseils pratiques et pistes d'évolution (Base LAME v" + root.kb-version + ")";
+            font-size: Theme.font-heading;
+            font-weight: 700;
+            color: Theme.text-heading;
+            wrap: word-wrap;
+        }
+        Text {
+            text: "Ce qui se passe → ce que cela veut dire → quoi faire sans dépenser ou avant toute dépense.";
+            font-size: Theme.font-body;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+        }
+    }
+
+    for adv in root.advice-cards: SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-xs;
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                Text {
+                    text: adv.title;
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+                StatusPill {
+                    symbol: adv.severity_symbol;
+                    label: adv.severity_label;
+                    kind: adv.severity_kind;
+                }
+            }
+            Text {
+                text: "Constat : " + adv.happening + " " + adv.means;
+                font-size: Theme.font-body;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Action gratuite d'abord : " + adv.free_action;
+                font-size: Theme.font-meta;
+                font-weight: 600;
+                color: Theme.ok-fg;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Évolution possible : " + adv.upgrade_option + " — À vérifier : " + adv.check_before_spending;
+                font-size: Theme.font-meta;
+                color: Theme.warn-fg;
+                wrap: word-wrap;
+            }
+            AppDivider { }
+            Text {
+                text: "Source : " + adv.source_label;
+                font-size: Theme.font-meta;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    for oem in root.oem-guides: SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-xs;
+            Text {
+                text: "Repère modèle : " + oem.family_name;
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            Text { text: oem.summary; font-size: Theme.font-body; color: Theme.text-primary; wrap: word-wrap; }
+            Text {
+                text: "À vérifier avant achat : " + oem.check_before_buying;
+                font-size: Theme.font-meta;
+                font-weight: 600;
+                color: Theme.warn-fg;
+                wrap: word-wrap;
+            }
+            AppDivider { }
+            Text { text: "Source : " + oem.source_label; font-size: Theme.font-meta; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+
+    // Flat divider-separated usage rows (no nested cards)
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: 0px;
+            Text {
+                text: "Usages concrets estimés pour cette configuration";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            Rectangle { height: Theme.space-sm; }
+            for u[idx] in root.usage-rows: VerticalLayout {
+                if idx > 0: AppDivider { }
+                VerticalLayout {
+                    padding-top: Theme.space-sm;
+                    padding-bottom: Theme.space-sm;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: u.title;
+                            font-size: Theme.font-body;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                        StatusPill {
+                            symbol: u.verdict_symbol;
+                            label: u.verdict_label;
+                            kind: u.verdict_kind;
+                        }
+                    }
+                    Text {
+                        text: u.explanation + " Exemples : " + u.examples;
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Alternatives légères : " + u.alternatives + " · " + u.internet_note;
+                        font-size: Theme.font-meta;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+
+    // Upgrade simulator with side-by-side Before / After columns
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-sm;
+            Text {
+                text: "Simulateur honnête d'évolution (aucun % ni prix inventé)";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+                SegmentedOption { label: "Actions gratuites"; active: root.selected-upgrade-idx == 0; clicked => { root.upgrade-option-changed(0); } }
+                SegmentedOption { label: "HDD → SSD"; active: root.selected-upgrade-idx == 1; clicked => { root.upgrade-option-changed(1); } }
+                SegmentedOption { label: "+4 Go RAM"; active: root.selected-upgrade-idx == 2; clicked => { root.upgrade-option-changed(2); } }
+                SegmentedOption { label: "+8 Go RAM"; active: root.selected-upgrade-idx == 3; clicked => { root.upgrade-option-changed(3); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            Text {
+                text: "Faisabilité : " + root.sim-feasibility;
+                font-size: Theme.font-body;
+                font-weight: 700;
+                color: Theme.warn-fg;
+                wrap: word-wrap;
+            }
+            AppDivider { }
+            HorizontalLayout {
+                spacing: Theme.space-lg;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text { text: "Situation actuelle"; font-size: Theme.font-meta; font-weight: 700; color: Theme.text-muted; }
+                    Text { text: root.sim-before; font-size: Theme.font-meta; color: Theme.text-primary; wrap: word-wrap; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text { text: "Après évolution"; font-size: Theme.font-meta; font-weight: 700; color: Theme.text-muted; }
+                    Text { text: root.sim-after; font-size: Theme.font-meta; color: Theme.text-primary; wrap: word-wrap; }
+                }
+            }
+            AppDivider { }
+            Text { text: "S'améliore : " + root.sim-improves; font-size: Theme.font-meta; font-weight: 600; color: Theme.ok-fg; wrap: word-wrap; }
+            Text { text: "Inchangé : " + root.sim-unchanged; font-size: Theme.font-meta; color: Theme.text-secondary; wrap: word-wrap; }
+            Text { text: "À vérifier : " + root.sim-checks; font-size: Theme.font-meta; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+}

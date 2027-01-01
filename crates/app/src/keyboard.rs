@@ -293,7 +293,7 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn azerty_and_qwerty_have_unique_ids_and_track_keys() {
+    fn azerty_and_qwerty_have_unique_ids_and_map_keys_without_history() {
         for layout in [KeyboardLayout::Azerty, KeyboardLayout::Qwerty] {
             let mut tracker = KeyboardTracker::new(layout);
             assert!(tracker.total_count() >= 55);
@@ -308,18 +308,9 @@ mod tests {
             tracker.reset();
             assert_eq!(tracker.tested_count(), 0);
         }
-    }
 
-    #[test]
-    fn azerty_maps_french_top_row_chars_without_logging_history() {
-        let mut tracker = KeyboardTracker::new(KeyboardLayout::Azerty);
-        assert_eq!(
-            tracker.mark_from_slint_key_text("é").as_deref(),
-            Some("2 é")
-        );
-        assert_eq!(
-            tracker.mark_from_slint_key_text("ç").as_deref(),
-            Some("9 ç")
-        );
+        let mut azerty = KeyboardTracker::new(KeyboardLayout::Azerty);
+        assert_eq!(azerty.mark_from_slint_key_text("é").as_deref(), Some("2 é"));
+        assert_eq!(azerty.mark_from_slint_key_text("ç").as_deref(), Some("9 ç"));
     }
 }

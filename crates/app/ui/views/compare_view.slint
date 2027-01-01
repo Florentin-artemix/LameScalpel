@@ -1,0 +1,290 @@
+// Tab 4 — Comparer: seller claims form (3x3 responsive grid, zero double borders) & multi-PC JSON comparison.
+
+import { ComboBox, LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ClaimComparisonUi, ComparedPcUi } from "../types.slint";
+import {
+    AppDivider,
+    SecondaryButton,
+    SectionCard,
+    StatusPill,
+} from "../components.slint";
+
+export component CompareView inherits VerticalLayout {
+    in-out property <string> claim-machine;
+    in-out property <string> claim-cpu;
+    in-out property <string> claim-ram-gb;
+    in-out property <string> claim-storage-gb;
+    in-out property <int> claim-storage-type-idx;
+    in-out property <string> claim-gpu;
+    in-out property <int> claim-battery-new-idx;
+    in-out property <string> claim-price-amount;
+    in-out property <int> claim-price-currency-idx;
+    in property <[ClaimComparisonUi]> claim-comparisons;
+    in property <[ComparedPcUi]> multi-pc-rows;
+    in-out property <int> focus-usage-idx;
+    in property <[string]> usage-filter-labels;
+
+    callback claims-updated();
+    callback multi-pc-import-json();
+    callback multi-pc-clear();
+    callback multi-pc-focus-changed(int);
+
+    spacing: Theme.space-md;
+
+    // 1. Seller claims vs detected hardware (3 rows x 3 cols -> fits cleanly at 960px!)
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            Text {
+                text: "1. Comparer avec l'annonce du vendeur (tous champs facultatifs)";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+                wrap: word-wrap;
+            }
+
+            // Row 1
+            HorizontalLayout {
+                spacing: Theme.space-md;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Modèle annoncé"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    LineEdit {
+                        text <=> root.claim-machine;
+                        placeholder-text: "ex: HP ProBook 640 G4";
+                        edited => { root.claims-updated(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Processeur annoncé"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    LineEdit {
+                        text <=> root.claim-cpu;
+                        placeholder-text: "ex: Core i5 8e gén";
+                        edited => { root.claims-updated(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Carte graphique annoncée"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    LineEdit {
+                        text <=> root.claim-gpu;
+                        placeholder-text: "ex: Intel / NVIDIA";
+                        edited => { root.claims-updated(); }
+                    }
+                }
+            }
+
+            // Row 2
+            HorizontalLayout {
+                spacing: Theme.space-md;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "RAM (Go)"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    LineEdit {
+                        text <=> root.claim-ram-gb;
+                        placeholder-text: "ex: 16";
+                        edited => { root.claims-updated(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Stockage (Go)"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    LineEdit {
+                        text <=> root.claim-storage-gb;
+                        placeholder-text: "ex: 500";
+                        edited => { root.claims-updated(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Type de disque annoncé"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    ComboBox {
+                        model: ["Non précisé", "SSD", "SSD NVMe", "Disque dur (HDD)"];
+                        current-index <=> root.claim-storage-type-idx;
+                        selected => { root.claims-updated(); }
+                    }
+                }
+            }
+
+            // Row 3
+            HorizontalLayout {
+                spacing: Theme.space-md;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Batterie neuve annoncée"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    ComboBox {
+                        model: ["Non précisé", "Oui, batterie neuve", "Non (occasion)"];
+                        current-index <=> root.claim-battery-new-idx;
+                        selected => { root.claims-updated(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Prix demandé"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    LineEdit {
+                        text <=> root.claim-price-amount;
+                        placeholder-text: "ex: 320";
+                        edited => { root.claims-updated(); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text { text: "Devise"; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-secondary; }
+                    ComboBox {
+                        model: ["Non précisé", "USD ($)", "CDF (FC)"];
+                        current-index <=> root.claim-price-currency-idx;
+                        selected => { root.claims-updated(); }
+                    }
+                }
+            }
+
+            AppDivider { }
+
+            if root.claim-comparisons.length == 0: Text {
+                text: "Saisissez un ou plusieurs champs ci-dessus pour comparer l'annonce au matériel détecté (500 Go = 465 Gio est reconnu comme normal).";
+                font-size: Theme.font-meta;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+
+            for cmp[idx] in root.claim-comparisons: VerticalLayout {
+                if idx > 0: AppDivider { }
+                VerticalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: cmp.field + " — Annoncé : « " + cmp.claimed + " » · Détecté : « " + cmp.detected + " »";
+                            font-size: Theme.font-body;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                            horizontal-stretch: 1;
+                            wrap: word-wrap;
+                        }
+                        StatusPill {
+                            symbol: cmp.status_symbol;
+                            label: cmp.status_label;
+                            kind: cmp.status_kind;
+                        }
+                    }
+                    Text {
+                        text: cmp.explanation + " (Source : " + cmp.source + ")";
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Multi-PC comparison (flat divider-separated rows)
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-sm;
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                Text {
+                    text: "2. Comparer plusieurs PC (PC actuel + JSON importés)";
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                SecondaryButton {
+                    label: "Importer un JSON";
+                    clicked => { root.multi-pc-import-json(); }
+                }
+                SecondaryButton {
+                    label: "Effacer importés";
+                    clicked => { root.multi-pc-clear(); }
+                }
+            }
+
+            if root.usage-filter-labels.length > 0: HorizontalLayout {
+                spacing: Theme.space-sm;
+                Text {
+                    text: "Usage prioritaire comparé :";
+                    font-size: Theme.font-meta;
+                    font-weight: 600;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                }
+                ComboBox {
+                    width: 320px;
+                    model: root.usage-filter-labels;
+                    current-index <=> root.focus-usage-idx;
+                    selected => { root.multi-pc-focus-changed(root.focus-usage-idx); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            AppDivider { }
+
+            for pc[idx] in root.multi-pc-rows: VerticalLayout {
+                if idx > 0: AppDivider { }
+                VerticalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: pc.label + " · Prix : " + pc.price_display;
+                            font-size: Theme.font-body;
+                            font-weight: 700;
+                            color: Theme.text-heading;
+                            horizontal-stretch: 1;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Écarts/problèmes : " + pc.alerts_count;
+                            font-size: Theme.font-meta;
+                            font-weight: 700;
+                            color: pc.alerts_count > 0 ? Theme.warn-fg : Theme.ok-fg;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text {
+                        text: "CPU : " + pc.cpu_summary + " · RAM : " + pc.ram_summary + " · Disque : " + pc.storage_summary;
+                        font-size: Theme.font-meta;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "GPU : " + pc.gpu_summary + " · Batterie : " + pc.battery_summary + " · Tests : " + pc.tests_done_summary;
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Usage sélectionné : " + pc.focus_usage_summary;
+                        font-size: Theme.font-meta;
+                        font-weight: 600;
+                        color: Theme.ok-fg;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

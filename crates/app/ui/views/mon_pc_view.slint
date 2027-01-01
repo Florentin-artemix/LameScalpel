@@ -1,0 +1,67 @@
+// Tab 2 — Mon PC: read-only hardware inventory cards and expandable technical logs.
+
+import { Theme } from "../theme.slint";
+import { HardwareCardRow } from "../types.slint";
+import { AppDivider, HardwareCard, SecondaryButton, SectionCard } from "../components.slint";
+
+export component MonPcView inherits VerticalLayout {
+    in property <[HardwareCardRow]> hardware-cards;
+    in property <string> mon-pc-technical-details;
+    in property <string> passive-diagnostics-text;
+    in-out property <bool> show-technical-details;
+
+    spacing: Theme.space-sm;
+
+    HorizontalLayout {
+        spacing: Theme.space-sm;
+        Text {
+            text: "Ce que LAME Scalpel voit sur ce PC (lecture seule)";
+            font-size: Theme.font-heading;
+            font-weight: 700;
+            color: Theme.text-heading;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        SecondaryButton {
+            label: root.show-technical-details ? "Masquer les détails" : "Détails avancés & journaux 30 j";
+            clicked => { root.show-technical-details = !root.show-technical-details; }
+        }
+    }
+
+    for card in root.hardware-cards: HardwareCard {
+        data: card;
+        show-details: true;
+    }
+
+    if root.show-technical-details: SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-sm;
+            Text {
+                text: "Journaux Windows 30 j, capteurs thermiques et éligibilité Windows 11";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            Text {
+                text: root.passive-diagnostics-text;
+                font-size: Theme.font-meta;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            AppDivider { }
+            Text {
+                text: "Détails techniques SMBIOS / Volumes / PnP";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            Text {
+                text: root.mon-pc-technical-details;
+                font-size: Theme.font-meta;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

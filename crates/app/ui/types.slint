@@ -1,0 +1,97 @@
+// Shared UI data structs exchanged between Rust and Slint.
+
+export struct HardwareCardRow {
+    title: string,
+    status_symbol: string,
+    status_label: string,
+    // 0 = Observed, 1 = ToVerify, 2 = ProblemObserved, 3 = Unavailable
+    status_kind: int,
+    headline: string,
+    details_text: string,
+    plain_note: string,
+    provenance: string,
+}
+
+export struct ClaimComparisonUi {
+    field: string,
+    claimed: string,
+    detected: string,
+    source: string,
+    status_symbol: string,
+    status_label: string,
+    status_kind: int,
+    explanation: string,
+}
+
+export struct AdviceCardUi {
+    severity_kind: int,
+    severity_symbol: string,
+    severity_label: string,
+    title: string,
+    happening: string,
+    means: string,
+    free_action: string,
+    upgrade_option: string,
+    check_before_spending: string,
+    source_label: string,
+}
+
+export struct UsageRowUi {
+    title: string,
+    verdict_symbol: string,
+    verdict_label: string,
+    verdict_kind: int,
+    explanation: string,
+    examples: string,
+    alternatives: string,
+    internet_note: string,
+    source_label: string,
+}
+
+export struct OemGuideUi {
+    family_name: string,
+    summary: string,
+    check_before_buying: string,
+    source_label: string,
+}
+
+export struct GuidedStepSummaryUi {
+    step_index: int,
+    title: string,
+    category: string,
+    status_symbol: string,
+    status_label: string,
+    status_kind: int,
+    summary: string,
+    evidence: string,
+}
+
+export struct KeyboardKeyUi {
+    label: string,
+    width_tenths: int,
+    tested: bool,
+}
+
+export struct ActiveCheckUi {
+    test_id: string,
+    title: string,
+    status_symbol: string,
+    status_label: string,
+    status_kind: int,
+    summary: string,
+    evidence: string,
+}
+
+export struct ComparedPcUi {
+    label: string,
+    date: string,
+    price_display: string,
+    cpu_summary: string,
+    ram_summary: string,
+    storage_summary: string,
+    battery_summary: string,
+    gpu_summary: string,
+    tests_done_summary: string,
+    focus_usage_summary: string,
+    alerts_count: int,
+}

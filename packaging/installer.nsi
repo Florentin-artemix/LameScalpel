@@ -1,4 +1,4 @@
-; Installateur par utilisateur (sans droits administrateur) pour LAME Scalpel
+﻿; Installateur par utilisateur (sans droits administrateur) pour LAME Scalpel
 ; Compilé avec NSIS 3.x (makensis.exe)
 
 Unicode True

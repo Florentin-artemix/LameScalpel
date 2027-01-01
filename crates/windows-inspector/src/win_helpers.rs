@@ -427,13 +427,7 @@ pub(crate) fn extract_ascii_at(buf: &[u8], offset: u32) -> Option<String> {
     if text.is_empty() { None } else { Some(text) }
 }
 
-/// Native Windows Save File dialog (zero extra dependencies, respects OFN_NOCHANGEDIR).
-pub fn prompt_save_file(
-    title: &str,
-    default_filename: &str,
-    filter_pairs: &[(&str, &str)],
-    default_ext: &str,
-) -> Option<PathBuf> {
+fn build_filter_wide(filter_pairs: &[(&str, &str)]) -> Vec<u16> {
     let mut filter_w = Vec::new();
     for (desc, pattern) in filter_pairs {
         filter_w.extend(OsStr::new(desc).encode_wide());
@@ -442,7 +436,17 @@ pub fn prompt_save_file(
         filter_w.push(0);
     }
     filter_w.push(0);
+    filter_w
+}
 
+/// Native Windows Save File dialog (zero extra dependencies, respects OFN_NOCHANGEDIR).
+pub fn prompt_save_file(
+    title: &str,
+    default_filename: &str,
+    filter_pairs: &[(&str, &str)],
+    default_ext: &str,
+) -> Option<PathBuf> {
+    let filter_w = build_filter_wide(filter_pairs);
     let title_w = to_wide_null(title);
     let ext_w = to_wide_null(default_ext);
 
@@ -466,11 +470,7 @@ pub fn prompt_save_file(
     let ok = unsafe { GetSaveFileNameW(&mut ofn) };
     if ok != 0 {
         let path_str = from_wide_slice(&file_buf);
-        if path_str.is_empty() {
-            None
-        } else {
-            Some(PathBuf::from(path_str))
-        }
+        (!path_str.is_empty()).then(|| PathBuf::from(path_str))
     } else {
         None
     }
@@ -478,15 +478,7 @@ pub fn prompt_save_file(
 
 /// Native Windows Open File dialog for importing JSON inspection reports.
 pub fn prompt_open_file(title: &str, filter_pairs: &[(&str, &str)]) -> Option<PathBuf> {
-    let mut filter_w = Vec::new();
-    for (desc, pattern) in filter_pairs {
-        filter_w.extend(OsStr::new(desc).encode_wide());
-        filter_w.push(0);
-        filter_w.extend(OsStr::new(pattern).encode_wide());
-        filter_w.push(0);
-    }
-    filter_w.push(0);
-
+    let filter_w = build_filter_wide(filter_pairs);
     let title_w = to_wide_null(title);
     let mut file_buf = vec![0u16; 1024];
 
@@ -504,11 +496,7 @@ pub fn prompt_open_file(title: &str, filter_pairs: &[(&str, &str)]) -> Option<Pa
     let ok = unsafe { GetOpenFileNameW(&mut ofn) };
     if ok != 0 {
         let path_str = from_wide_slice(&file_buf);
-        if path_str.is_empty() {
-            None
-        } else {
-            Some(PathBuf::from(path_str))
-        }
+        (!path_str.is_empty()).then(|| PathBuf::from(path_str))
     } else {
         None
     }

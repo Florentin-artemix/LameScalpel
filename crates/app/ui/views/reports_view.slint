@@ -1,0 +1,105 @@
+// Tab 5 — Rapports: offline HTML (WhatsApp) and JSON export without personal identifiers.
+
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AppDivider, PrimaryButton, SecondaryButton, SectionCard } from "../components.slint";
+
+export component ReportsView inherits VerticalLayout {
+    in-out property <string> inspection-label-optional;
+    in property <string> report-preview-text;
+    in-out property <string> report-export-feedback;
+
+    callback context-changed();
+    callback export-html-report-clicked();
+    callback export-json-report-clicked();
+
+    spacing: Theme.space-md;
+
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            VerticalLayout {
+                spacing: Theme.space-xs;
+                Text {
+                    text: "Exporter le rapport d'inspection (prêt pour WhatsApp)";
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: "Aucune donnée personnelle exportée : aucun numéro de série, clé produit Windows, adresse MAC, réseau Wi-Fi ou dossier personnel.";
+                    font-size: Theme.font-body;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+
+            VerticalLayout {
+                spacing: Theme.space-xs;
+                Text {
+                    text: "Libellé facultatif du PC";
+                    font-size: Theme.font-meta;
+                    font-weight: 600;
+                    color: Theme.text-secondary;
+                }
+                HorizontalLayout {
+                    LineEdit {
+                        width: 420px;
+                        text <=> root.inspection-label-optional;
+                        placeholder-text: "ex: PC boutique avenue Lumumba";
+                        edited => { root.context-changed(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                PrimaryButton {
+                    label: "Exporter en HTML (WhatsApp)";
+                    clicked => { root.export-html-report-clicked(); }
+                }
+                SecondaryButton {
+                    label: "Exporter en JSON (comparaison)";
+                    clicked => { root.export-json-report-clicked(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            if root.report-export-feedback != "": VerticalLayout {
+                spacing: Theme.space-xs;
+                AppDivider { }
+                Text {
+                    text: root.report-export-feedback;
+                    font-size: Theme.font-body;
+                    font-weight: 700;
+                    color: Theme.ok-fg;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-sm;
+            Text {
+                text: "Synthèse du rapport courant";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            AppDivider { }
+            Text {
+                text: root.report-preview-text;
+                font-size: Theme.font-body;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

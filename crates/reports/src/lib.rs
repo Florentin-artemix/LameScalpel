@@ -7,7 +7,7 @@ use base64::Engine as _;
 use lame_scalpel_domain::{
     BatteryPresence, ClaimComparisonRow, HardwareSnapshot, MachineKind, PurchaseCondition,
     RecordedTestResult, TestOutcome, compute_battery_capacity_percent, format_capacity_dual,
-    format_mhz,
+    format_machine_name, format_mhz,
 };
 use lame_scalpel_knowledge_engine::{AdviceCard, UsageAssessment};
 use serde::{Deserialize, Serialize};
@@ -218,13 +218,12 @@ pub fn compare_reports(
 pub fn export_html_report(report: &InspectionReport) -> String {
     let logo_b64 = base64::engine::general_purpose::STANDARD.encode(LOGO_PNG_BYTES);
     let snap = &report.snapshot;
-
-    let machine = match (&snap.system.manufacturer, &snap.system.model) {
-        (Some(m), Some(p)) => format!("{m} — {p}"),
-        (None, Some(p)) => p.clone(),
-        (Some(m), None) => m.clone(),
-        (None, None) => "Modèle non déclaré par le firmware".to_string(),
-    };
+    let machine = format_machine_name(
+        snap.system.manufacturer.as_deref(),
+        snap.system.model.as_deref(),
+        " — ",
+        "Modèle non déclaré par le firmware",
+    );
 
     let mut html = String::with_capacity(16 * 1024);
     html.push_str("<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n");
@@ -255,7 +254,6 @@ pub fn export_html_report(report: &InspectionReport) -> String {
     );
     html.push_str("</style>\n</head>\n<body>\n<div class=\"wrap\">\n");
 
-    // Header
     html.push_str("<div class=\"hdr\">\n<div class=\"logo-box\"><img alt=\"Logo LAME INFORMATIQUE\" src=\"data:image/png;base64,");
     html.push_str(&logo_b64);
     html.push_str("\"></div>\n<div>\n<h1>LAME Scalpel — vérifiez un PC avant de payer</h1>\n");
@@ -266,22 +264,31 @@ pub fn export_html_report(report: &InspectionReport) -> String {
         escape_html(report.purchase_condition.label_fr()),
         escape_html(&report.kb_version),
     ));
-
-    // Mandatory honest disclaimer
     html.push_str("<div class=\"warn-box\"><strong>Information importante :</strong> Relevé indicatif à un instant donné, pas une certification du matériel, pas une garantie contre une panne, décision laissée à l'utilisateur.</div>\n");
 
-    // Summary Card
+    render_html_hardware_table(&mut html, report, &machine);
+    render_html_comparisons_table(&mut html, report);
+    render_html_tests_table(&mut html, report);
+    render_html_advice_and_usage(&mut html, report);
+
+    html.push_str("<div class=\"ftr\">LAME Scalpel — vérifiez un PC avant de payer · LAME informatique · On répare, on conseille, on simplifie</div>\n");
+    html.push_str("</div>\n</body>\n</html>\n");
+    html
+}
+
+fn render_html_hardware_table(html: &mut String, report: &InspectionReport, machine: &str) {
+    let snap = &report.snapshot;
     html.push_str("<div class=\"card\">\n<h2>1. Identité matérielle détectée</h2>\n<table>\n");
-    add_kv_row(&mut html, "Machine", &machine);
+    add_kv_row(html, "Machine", machine);
     if !report.price_display_optional.trim().is_empty() {
         add_kv_row(
-            &mut html,
+            html,
             "Prix saisi (indicatif)",
             &report.price_display_optional,
         );
     }
     add_kv_row(
-        &mut html,
+        html,
         "Système",
         &format!(
             "{} (build {})",
@@ -290,7 +297,7 @@ pub fn export_html_report(report: &InspectionReport) -> String {
         ),
     );
     add_kv_row(
-        &mut html,
+        html,
         "Processeur",
         &format!(
             "{} · {} cœurs / {} logiques · {}",
@@ -308,7 +315,7 @@ pub fn export_html_report(report: &InspectionReport) -> String {
         ),
     );
     add_kv_row(
-        &mut html,
+        html,
         "Mémoire vive (RAM)",
         &format!(
             "{} installés · {} utilisables",
@@ -324,7 +331,7 @@ pub fn export_html_report(report: &InspectionReport) -> String {
     );
 
     let disks_txt = if snap.disks.is_empty() {
-        "Aucun disque détecté".to_string()
+        escape_html("Aucun disque détecté")
     } else {
         snap.disks
             .iter()
@@ -338,7 +345,12 @@ pub fn export_html_report(report: &InspectionReport) -> String {
                     .as_ref()
                     .map(|s| format!(" — {}", s.status_label_fr))
                     .unwrap_or_default();
-                format!("{} ({}, {}){smart}", d.model, d.kind.label_fr(), sz)
+                escape_html(&format!(
+                    "{} ({}, {}){smart}",
+                    d.model,
+                    d.kind.label_fr(),
+                    sz
+                ))
             })
             .collect::<Vec<_>>()
             .join("<br>")
@@ -364,7 +376,7 @@ pub fn export_html_report(report: &InspectionReport) -> String {
             )
         }
     };
-    add_kv_row(&mut html, "Batterie", &bat_txt);
+    add_kv_row(html, "Batterie", &bat_txt);
 
     let gpu_txt = if snap.gpus.is_empty() {
         "Non détecté".to_string()
@@ -375,28 +387,31 @@ pub fn export_html_report(report: &InspectionReport) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    add_kv_row(&mut html, "Graphique (GPU)", &gpu_txt);
+    add_kv_row(html, "Graphique (GPU)", &gpu_txt);
     html.push_str("</table>\n</div>\n");
+}
 
-    // Seller comparison
-    if !report.claim_comparisons.is_empty() {
-        html.push_str("<div class=\"card\">\n<h2>2. Comparaison annonce vendeur vs machine</h2>\n<table>\n<tr><th>Critère</th><th>Annoncé</th><th>Détecté</th><th>Constat</th></tr>\n");
-        for row in &report.claim_comparisons {
-            let cls = status_css_class(row.status.inspection_status());
-            html.push_str(&format!(
-                "<tr><td><strong>{}</strong></td><td>{}</td><td>{}</td><td><span class=\"badge {cls}\">{} {}</span><br><span class=\"muted\">{}</span></td></tr>\n",
-                escape_html(&row.field_fr),
-                escape_html(&row.claimed_fr),
-                escape_html(&row.detected_fr),
-                escape_html(row.status.symbol()),
-                escape_html(row.status.label_fr()),
-                escape_html(&row.explanation_fr),
-            ));
-        }
-        html.push_str("</table>\n</div>\n");
+fn render_html_comparisons_table(html: &mut String, report: &InspectionReport) {
+    if report.claim_comparisons.is_empty() {
+        return;
     }
+    html.push_str("<div class=\"card\">\n<h2>2. Comparaison annonce vendeur vs machine</h2>\n<table>\n<tr><th>Critère</th><th>Annoncé</th><th>Détecté</th><th>Constat</th></tr>\n");
+    for row in &report.claim_comparisons {
+        let cls = status_css_class(row.status.inspection_status());
+        html.push_str(&format!(
+            "<tr><td><strong>{}</strong></td><td>{}</td><td>{}</td><td><span class=\"badge {cls}\">{} {}</span><br><span class=\"muted\">{}</span></td></tr>\n",
+            escape_html(&row.field_fr),
+            escape_html(&row.claimed_fr),
+            escape_html(&row.detected_fr),
+            escape_html(row.status.symbol()),
+            escape_html(row.status.label_fr()),
+            escape_html(&row.explanation_fr),
+        ));
+    }
+    html.push_str("</table>\n</div>\n");
+}
 
-    // Tests
+fn render_html_tests_table(html: &mut String, report: &InspectionReport) {
     html.push_str("<div class=\"card\">\n<h2>3. Vérifications et tests</h2>\n");
     if report.recorded_tests.is_empty() {
         html.push_str(
@@ -422,8 +437,9 @@ pub fn export_html_report(report: &InspectionReport) -> String {
         html.push_str("</table>\n");
     }
     html.push_str("</div>\n");
+}
 
-    // Advice
+fn render_html_advice_and_usage(html: &mut String, report: &InspectionReport) {
     if !report.advice_cards.is_empty() {
         html.push_str("<div class=\"card\">\n<h2>4. Les conseils de LAME INFORMATIQUE</h2>\n");
         for a in &report.advice_cards {
@@ -449,7 +465,6 @@ pub fn export_html_report(report: &InspectionReport) -> String {
         html.push_str("</div>\n");
     }
 
-    // Usage assessments
     if !report.usage_assessments.is_empty() {
         html.push_str("<div class=\"card\">\n<h2>5. Ce que vous pourrez faire avec ce PC</h2>\n<table>\n<tr><th>Usage</th><th>Évaluation</th><th>Précisions</th></tr>\n");
         for u in &report.usage_assessments {
@@ -466,11 +481,6 @@ pub fn export_html_report(report: &InspectionReport) -> String {
         }
         html.push_str("</table>\n</div>\n");
     }
-
-    // Footer
-    html.push_str("<div class=\"ftr\">LAME Scalpel — vérifiez un PC avant de payer · LAME informatique · On répare, on conseille, on simplifie</div>\n");
-    html.push_str("</div>\n</body>\n</html>\n");
-    html
 }
 
 fn add_kv_row(html: &mut String, key: &str, val: &str) {
@@ -689,10 +699,13 @@ mod tests {
 
     #[test]
     fn html_report_escapes_xss_and_embeds_logo_without_scripts() {
-        let rep = build_sample_report("<script>alert(1)</script>");
+        let mut rep = build_sample_report("<script>alert(1)</script>");
+        rep.snapshot.disks[0].model = "<img src=x onerror=alert(2)>".to_string();
         let html = export_html_report(&rep);
         assert!(!html.contains("<script>"));
+        assert!(!html.contains("<img src=x"));
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assert!(html.contains("&lt;img src=x onerror=alert(2)&gt;"));
         assert!(html.contains("data:image/png;base64,"));
         assert!(html.contains("LAME Scalpel — vérifiez un PC avant de payer"));
         assert!(html.contains("On répare, on conseille, on simplifie"));
@@ -705,7 +718,8 @@ mod tests {
         let json = serialize_report_json(&rep).unwrap();
 
         let dir = std::env::temp_dir();
-        let path = dir.join("lame_scalpel_test_report.json");
+        let pid = std::process::id();
+        let path = dir.join(format!("lame_scalpel_test_report_{pid}.json"));
         write_text_atomic(&path, &json).unwrap();
         let loaded = import_report_json(&path).unwrap();
         assert_eq!(loaded.schema_version, "1.0");
@@ -715,7 +729,7 @@ mod tests {
         );
         let _ = std::fs::remove_file(&path);
 
-        let bad_path = dir.join("lame_scalpel_bad_report.json");
+        let bad_path = dir.join(format!("lame_scalpel_bad_report_{pid}.json"));
         write_text_atomic(&bad_path, "{bad json").unwrap();
         assert!(import_report_json(&bad_path).is_err());
         let _ = std::fs::remove_file(&bad_path);

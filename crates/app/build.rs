@@ -30,6 +30,10 @@ fn find_rc_exe() -> Option<PathBuf> {
 fn main() {
     println!("cargo:rerun-if-changed=ui/main.slint");
     println!("cargo:rerun-if-changed=ui/components.slint");
+    println!("cargo:rerun-if-changed=ui/theme.slint");
+    println!("cargo:rerun-if-changed=ui/types.slint");
+    println!("cargo:rerun-if-changed=ui/screen_overlay.slint");
+    println!("cargo:rerun-if-changed=ui/views");
     println!("cargo:rerun-if-changed=resources/app.rc");
     println!("cargo:rerun-if-changed=../../assets/icons/lame-scalpel.ico");
 

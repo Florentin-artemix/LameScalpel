@@ -13,8 +13,8 @@ use keyboard::{KeyboardLayout, KeyboardTracker};
 use lame_scalpel_domain::{
     BatteryPresence, ComponentCardSummary, HardwareSnapshot, MachineKind, MeasurementProvenance,
     PurchaseCondition, TestOutcome, VendorClaims, compute_battery_capacity_percent,
-    format_capacity_dual, summarize_battery, summarize_cpu, summarize_disks, summarize_display,
-    summarize_gpu, summarize_memory, summarize_peripherals, summarize_system,
+    format_capacity_dual, format_machine_name, summarize_battery, summarize_cpu, summarize_disks,
+    summarize_display, summarize_gpu, summarize_memory, summarize_peripherals, summarize_system,
 };
 use lame_scalpel_knowledge_engine::{KnowledgeBase, UpgradeOption};
 use lame_scalpel_reports::{
@@ -351,12 +351,12 @@ fn sync_keyboard_ui(app: &AppWindow, tracker: &KeyboardTracker) {
 
 fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
     let snap = &state.snapshot;
-    let machine = match (&snap.system.manufacturer, &snap.system.model) {
-        (Some(m), Some(p)) => format!("{m} {p}"),
-        (None, Some(p)) => p.clone(),
-        (Some(m), None) => m.clone(),
-        (None, None) => "PC Windows détecté".to_string(),
-    };
+    let machine = format_machine_name(
+        snap.system.manufacturer.as_deref(),
+        snap.system.model.as_deref(),
+        " ",
+        "PC Windows détecté",
+    );
     app.set_machine_banner(machine.into());
     app.set_os_banner(snap.system.os_name.as_deref().unwrap_or("").into());
     app.set_kb_version(state.kb.manifest.kb_version.as_str().into());
@@ -382,12 +382,24 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         card_to_ui(&summarize_peripherals(&snap.peripherals)),
         card_to_ui(&summarize_battery(&snap.battery)),
     ];
+    let (mut observed, mut to_verify, mut problem, mut unavailable) = (0, 0, 0, 0);
+    for c in &cards {
+        match c.status_kind {
+            0 => observed += 1,
+            1 => to_verify += 1,
+            2 => problem += 1,
+            _ => unavailable += 1,
+        }
+    }
+    app.set_summary_observed_count(observed);
+    app.set_summary_verify_count(to_verify);
+    app.set_summary_problem_count(problem);
+    app.set_summary_unavailable_count(unavailable);
     app.set_hardware_cards(ModelRc::new(VecModel::from(cards)));
     app.set_mon_pc_technical_details(build_technical_details_text(snap).into());
     app.set_passive_diagnostics_text(build_passive_diag_text(snap).into());
     app.set_physical_charger_summary(build_charger_summary_text(snap).into());
 
-    // Guided steps
     let guided: Vec<GuidedStepSummaryUi> = state
         .guided_results
         .iter()
@@ -405,7 +417,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_guided_steps(ModelRc::new(VecModel::from(guided)));
 
-    // Active bounded checks
     let active: Vec<ActiveCheckUi> = state
         .active_results
         .iter()
@@ -421,7 +432,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_active_checks(ModelRc::new(VecModel::from(active)));
 
-    // Advice cards
     let advice: Vec<AdviceCardUi> = state
         .advice_cards
         .iter()
@@ -440,7 +450,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_advice_cards(ModelRc::new(VecModel::from(advice)));
 
-    // OEM guides
     let model_lc = snap
         .system
         .model
@@ -461,7 +470,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_oem_guides(ModelRc::new(VecModel::from(oems)));
 
-    // Usage evaluations
     let usages: Vec<UsageRowUi> = state
         .usage_assessments
         .iter()
@@ -487,7 +495,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_usage_filter_labels(ModelRc::new(VecModel::from(filter_labels)));
 
-    // Upgrade simulation
     app.set_sim_feasibility(state.upgrade_sim.feasibility_fr.as_str().into());
     app.set_sim_before(state.upgrade_sim.before_summary_fr.as_str().into());
     app.set_sim_after(state.upgrade_sim.after_summary_fr.as_str().into());
@@ -495,7 +502,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
     app.set_sim_unchanged(state.upgrade_sim.what_does_not_change_fr.as_str().into());
     app.set_sim_checks(state.upgrade_sim.checks_required_fr.as_str().into());
 
-    // Vendor comparisons
     let comparisons: Vec<ClaimComparisonUi> = state
         .claim_comparisons
         .iter()
@@ -512,7 +518,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_claim_comparisons(ModelRc::new(VecModel::from(comparisons)));
 
-    // Multi-PC comparison table
     let pcs: Vec<ComparedPcUi> = state
         .multi_pc_comparison()
         .into_iter()
@@ -532,7 +537,6 @@ fn sync_state_to_ui(app: &AppWindow, state: &AppSessionState) {
         .collect();
     app.set_multi_pc_rows(ModelRc::new(VecModel::from(pcs)));
 
-    // Report summary preview
     let tested_done = state
         .all_recorded_tests()
         .iter()
@@ -566,7 +570,7 @@ fn read_claims_from_ui(app: &AppWindow) -> VendorClaims {
             2 => Some(false),
             _ => None,
         },
-        battery_hours_claimed: parse_optional_u32(&app.get_claim_battery_hours()),
+        battery_hours_claimed: None,
         price_amount: parse_optional_u64(&app.get_claim_price_amount()),
         price_currency: parse_price_currency(app.get_claim_price_currency_idx()),
     }
@@ -664,10 +668,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     trigger_async_refresh(&app, &session_state);
 
-    // Refresh
+    register_session_callbacks(&app, &session_state, &keyboard_tracker);
+    register_report_callbacks(&app, &session_state);
+    register_inspection_callbacks(
+        &app,
+        &session_state,
+        &keyboard_tracker,
+        &usb_stop,
+        &active_cancel,
+    );
+
+    app.run()?;
+    usb_stop.store(true, Ordering::Relaxed);
+    active_cancel.store(true, Ordering::Relaxed);
+    Ok(())
+}
+
+fn register_session_callbacks(
+    app: &AppWindow,
+    session_state: &Arc<Mutex<AppSessionState>>,
+    keyboard_tracker: &Arc<Mutex<KeyboardTracker>>,
+) {
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_refresh_hardware(move || {
             if let Some(handle) = weak.upgrade() {
                 trigger_async_refresh(&handle, &st);
@@ -675,10 +699,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Context & label changes
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_context_changed(move || {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = st.lock()
@@ -700,10 +723,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Seller claims
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_claims_updated(move || {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = st.lock()
@@ -715,11 +737,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Reset session
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
-        let kbd = Arc::clone(&keyboard_tracker);
+        let st = Arc::clone(session_state);
+        let kbd = Arc::clone(keyboard_tracker);
         app.on_reset_session(move || {
             if let Some(handle) = weak.upgrade() {
                 handle.set_claim_machine("".into());
@@ -729,7 +750,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 handle.set_claim_storage_type_idx(0);
                 handle.set_claim_gpu("".into());
                 handle.set_claim_battery_new_idx(0);
-                handle.set_claim_battery_hours("".into());
                 handle.set_claim_price_amount("".into());
                 handle.set_inspection_label_optional("".into());
                 handle.set_webcam_has_preview(false);
@@ -750,10 +770,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Upgrade simulation
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_upgrade_option_changed(move |idx| {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = st.lock()
@@ -770,11 +789,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
+}
 
-    // Multi-PC import / clear / focus usage
+fn register_report_callbacks(app: &AppWindow, session_state: &Arc<Mutex<AppSessionState>>) {
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_multi_pc_import_json(move || {
             let Some(path) = prompt_open_file(
                 "Importer un rapport LAME Scalpel JSON",
@@ -804,7 +824,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_multi_pc_clear(move || {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = st.lock()
@@ -817,7 +837,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_multi_pc_focus_changed(move |idx| {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = st.lock()
@@ -828,10 +848,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Export HTML & JSON
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_export_html_report_clicked(move || {
             let Some(path) = prompt_save_file(
                 "Enregistrer le rapport HTML LAME Scalpel",
@@ -868,7 +887,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
+        let st = Arc::clone(session_state);
         app.on_export_json_report_clicked(move || {
             let Some(path) = prompt_save_file(
                 "Enregistrer le rapport JSON LAME Scalpel",
@@ -903,11 +922,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
+}
 
-    // Guided inspection navigation & outcome marking
+fn register_inspection_callbacks(
+    app: &AppWindow,
+    session_state: &Arc<Mutex<AppSessionState>>,
+    keyboard_tracker: &Arc<Mutex<KeyboardTracker>>,
+    usb_stop: &Arc<AtomicBool>,
+    active_cancel: &Arc<AtomicBool>,
+) {
     {
         let weak = app.as_weak();
-        let usb_stop_flag = Arc::clone(&usb_stop);
+        let usb_stop_flag = Arc::clone(usb_stop);
         app.on_guided_step_selected(move |step_idx| {
             if step_idx != 6 {
                 usb_stop_flag.store(true, Ordering::Relaxed);
@@ -922,8 +948,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
-        let usb_stop_flag = Arc::clone(&usb_stop);
+        let st = Arc::clone(session_state);
+        let usb_stop_flag = Arc::clone(usb_stop);
         app.on_guided_mark_outcome(move |step_idx, outcome_code, note| {
             let Some(step) = GuidedStepId::from_index(step_idx as usize) else {
                 return;
@@ -962,10 +988,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Keyboard test callbacks
     {
         let weak = app.as_weak();
-        let kbd = Arc::clone(&keyboard_tracker);
+        let kbd = Arc::clone(keyboard_tracker);
         app.on_kbd_layout_toggled(move |qwerty| {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = kbd.lock()
@@ -982,7 +1007,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let kbd = Arc::clone(&keyboard_tracker);
+        let kbd = Arc::clone(keyboard_tracker);
         app.on_kbd_key_pressed(move |raw_text| {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = kbd.lock()
@@ -997,7 +1022,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let kbd = Arc::clone(&keyboard_tracker);
+        let kbd = Arc::clone(keyboard_tracker);
         app.on_kbd_reset(move || {
             if let Some(handle) = weak.upgrade()
                 && let Ok(mut guard) = kbd.lock()
@@ -1009,7 +1034,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Audio stereo test
     {
         let weak = app.as_weak();
         app.on_audio_play_channel(move |ch_idx| {
@@ -1036,7 +1060,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Microphone RAM test
     {
         let weak = app.as_weak();
         app.on_mic_measure_clicked(move || {
@@ -1045,7 +1068,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if !handle.get_mic_consent_given() {
                     return;
                 }
-                handle.set_mic_feedback("Écoute locale de 1,4 s en cours... parlez près du micro.".into());
+                handle.set_mic_feedback(
+                    "Écoute locale de 1,4 s en cours... parlez près du micro.".into(),
+                );
             }
             thread::spawn(move || {
                 let res = measure_microphone_level();
@@ -1069,7 +1094,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Webcam single-frame RAM preview
     {
         let weak = app.as_weak();
         app.on_webcam_capture_clicked(move || {
@@ -1122,10 +1146,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // USB watch callbacks
     {
         let weak = app.as_weak();
-        let stop_flag = Arc::clone(&usb_stop);
+        let stop_flag = Arc::clone(usb_stop);
         app.on_usb_watch_start(move || {
             stop_flag.store(false, Ordering::Relaxed);
             if let Some(handle) = weak.upgrade() {
@@ -1176,7 +1199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let stop_flag = Arc::clone(&usb_stop);
+        let stop_flag = Arc::clone(usb_stop);
         app.on_usb_watch_stop(move || {
             stop_flag.store(true, Ordering::Relaxed);
             if let Some(handle) = weak.upgrade() {
@@ -1185,11 +1208,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Active bounded checks (Lot 2)
     {
         let weak = app.as_weak();
-        let st = Arc::clone(&session_state);
-        let cancel_flag = Arc::clone(&active_cancel);
+        let st = Arc::clone(session_state);
+        let cancel_flag = Arc::clone(active_cancel);
         app.on_active_check_start(move |test_id| {
             let tid = test_id.to_string();
             cancel_flag.store(false, Ordering::Relaxed);
@@ -1242,7 +1264,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = app.as_weak();
-        let cancel_flag = Arc::clone(&active_cancel);
+        let cancel_flag = Arc::clone(active_cancel);
         app.on_active_check_cancel(move || {
             cancel_flag.store(true, Ordering::Relaxed);
             if let Some(handle) = weak.upgrade() {
@@ -1250,9 +1272,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
-
-    app.run()?;
-    usb_stop.store(true, Ordering::Relaxed);
-    active_cancel.store(true, Ordering::Relaxed);
-    Ok(())
 }

@@ -1,0 +1,102 @@
+// Tab 6 — Paramètres & À propos: display preferences, session reset, and sober attribution.
+
+import { Theme } from "../theme.slint";
+import { AppDivider, PrimaryButton, SecondaryButton, SectionCard } from "../components.slint";
+
+export component SettingsView inherits VerticalLayout {
+    in property <bool> portable-mode;
+    in property <string> renderer-label;
+    in property <string> app-version;
+    in property <string> kb-version;
+
+    callback toggle-theme();
+    callback reset-session();
+
+    spacing: Theme.space-md;
+
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            Text {
+                text: "Paramètres d'affichage et confidentialité";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                SecondaryButton {
+                    label: Theme.dark-mode ? "Passer en thème clair" : "Passer en thème sombre";
+                    clicked => { root.toggle-theme(); }
+                }
+                PrimaryButton {
+                    label: "Effacer la session";
+                    danger: true;
+                    clicked => { root.reset-session(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            AppDivider { }
+
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Mode : " + (root.portable-mode
+                        ? "Portable USB (.portable détecté — aucune trace volontaire sur le PC inspecté)"
+                        : "Standard (aucun fichier écrit hors export explicite ou sonde disque temporaire)");
+                    font-size: Theme.font-body;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.renderer-label;
+                    font-size: Theme.font-meta;
+                    color: Theme.text-muted;
+                }
+                Text {
+                    text: "Application : v" + root.app-version + " · Base de connaissances locale : v" + root.kb-version;
+                    font-size: Theme.font-meta;
+                    color: Theme.text-muted;
+                }
+            }
+        }
+    }
+
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-sm;
+
+            Text {
+                text: "LAME Scalpel — LAME informatique (Bukavu, Sud-Kivu, RDC)";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "On répare, on conseille, on simplifie · Outil d'inspection 100 % hors ligne.";
+                font-size: Theme.font-body;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Cet outil présente des relevés techniques factuels. Il ne fournit ni score magique, ni certificat de garantie, ni accusation de fraude.";
+                font-size: Theme.font-meta;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+            AppDivider { }
+            Text {
+                text: "Interface construite avec Slint — licences tierces détaillées dans THIRD_PARTY_LICENSES.md.";
+                font-size: Theme.font-meta;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

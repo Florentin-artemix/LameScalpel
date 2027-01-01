@@ -8,8 +8,8 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use windows::Win32::Media::MediaFoundation::{
     IMFActivate, IMFAttributes, IMFMediaSource, IMFSourceReader,
@@ -543,18 +543,64 @@ pub fn run_bounded_ram_check(cancel: &Arc<AtomicBool>) -> BoundedActiveCheckRepo
     }
 }
 
-/// Non-destructive sequential read check using a temporary self-created file in `%TEMP%`
+fn unique_probe_path() -> std::path::PathBuf {
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir().join(format!(
+        "lame_scalpel_probe_{}_{nanos}_{seq}.tmp",
+        std::process::id()
+    ))
+}
+
+fn evaluate_storage_read_result(
+    bytes_read: usize,
+    expected_bytes: usize,
+    secs: f64,
+) -> BoundedActiveCheckReport {
+    if bytes_read == 0 || bytes_read < expected_bytes {
+        return BoundedActiveCheckReport {
+            success: false,
+            cancelled: false,
+            summary_fr: format!(
+                "Lecture disque incomplète ou impossible ({bytes_read} / {expected_bytes} octets relus)."
+            ),
+            details_fr:
+                "Aucun octet valide n'a confirmé le débit séquentiel sur le support temporaire."
+                    .to_string(),
+        };
+    }
+
+    let mb_s = (bytes_read as f64 / (1024.0 * 1024.0)) / secs.max(0.001);
+    BoundedActiveCheckReport {
+        success: true,
+        cancelled: false,
+        summary_fr: format!(
+            "Lecture séquentielle indicative sur {} Mio : {mb_s:.1} Mio/s.",
+            expected_bytes / (1024 * 1024)
+        ),
+        details_fr: "Le cache Windows et la charge du bus peuvent amplifier ce débit indicatif ; aucun fichier personnel n'a été lu.".to_string(),
+    }
+}
+
+/// Non-destructive sequential read check using a uniquely named temporary file in `%TEMP%`
 /// (up to 32 MiB, immediately deleted) — never touches user files or raw sectors.
 pub fn run_bounded_storage_read_check(cancel: &Arc<AtomicBool>) -> BoundedActiveCheckReport {
-    let temp_dir = std::env::temp_dir();
-    let temp_file = temp_dir.join("lame_scalpel_safe_read_probe.tmp");
+    use std::io::{Read, Write};
 
-    let chunk = vec![0x5Au8; 1024 * 1024]; // 1 MiB
+    let temp_file = unique_probe_path();
+    let chunk = vec![0x5Au8; 1024 * 1024];
     let total_mb = 32usize;
+    let expected_bytes = total_mb * chunk.len();
 
     {
-        use std::io::Write;
-        let Ok(mut f) = std::fs::File::create(&temp_file) else {
+        let Ok(mut f) = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_file)
+        else {
             return BoundedActiveCheckReport {
                 success: false,
                 cancelled: false,
@@ -581,19 +627,20 @@ pub fn run_bounded_storage_read_check(cancel: &Arc<AtomicBool>) -> BoundedActive
     let started = Instant::now();
     let mut bytes_read = 0usize;
     if let Ok(mut f) = std::fs::File::open(&temp_file) {
-        use std::io::Read;
         let mut read_buf = vec![0u8; 1024 * 1024];
-        while let Ok(n) = f.read(&mut read_buf) {
-            if n == 0 || cancel.load(Ordering::Relaxed) {
-                break;
+        loop {
+            match f.read(&mut read_buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    bytes_read += n;
+                    if cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                }
             }
-            bytes_read += n;
         }
     }
     let _ = std::fs::remove_file(&temp_file);
-
-    let secs = started.elapsed().as_secs_f64().max(0.001);
-    let mb_s = (bytes_read as f64 / (1024.0 * 1024.0)) / secs;
 
     if cancel.load(Ordering::Relaxed) {
         return BoundedActiveCheckReport {
@@ -604,10 +651,21 @@ pub fn run_bounded_storage_read_check(cancel: &Arc<AtomicBool>) -> BoundedActive
         };
     }
 
-    BoundedActiveCheckReport {
-        success: true,
-        cancelled: false,
-        summary_fr: format!("Lecture séquentielle indicative sur {total_mb} Mio : {mb_s:.1} Mio/s."),
-        details_fr: "Le cache Windows et la charge du bus peuvent amplifier ce débit indicatif ; aucun fichier personnel n'a été lu.".to_string(),
+    evaluate_storage_read_result(bytes_read, expected_bytes, started.elapsed().as_secs_f64())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_read_rejects_zero_or_partial_bytes_and_uses_unique_names() {
+        assert!(!evaluate_storage_read_result(0, 32 * 1024 * 1024, 1.0).success);
+        assert!(!evaluate_storage_read_result(1024, 32 * 1024 * 1024, 1.0).success);
+        assert!(evaluate_storage_read_result(32 * 1024 * 1024, 32 * 1024 * 1024, 1.0).success);
+
+        let p1 = unique_probe_path();
+        let p2 = unique_probe_path();
+        assert_ne!(p1, p2);
     }
 }

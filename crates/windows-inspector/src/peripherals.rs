@@ -10,7 +10,13 @@ use windows_sys::Win32::Media::Audio::{
     waveOutGetNumDevs,
 };
 
-use crate::win_helpers::{enumerate_class_devices, from_wide_slice};
+use crate::win_helpers::{ClassDeviceEntry, enumerate_class_devices, from_wide_slice};
+
+fn push_pnp_problem(dev: &ClassDeviceEntry, ignore_disabled: bool, out: &mut Vec<String>) {
+    if dev.has_pnp_problem && (!ignore_disabled || dev.problem_code != 22) {
+        out.push(format!("{} (code PnP {})", dev.name, dev.problem_code));
+    }
+}
 
 /// Collects present network/Bluetooth/camera/audio/USB peripherals and any PnP problem flags.
 pub fn collect_peripherals() -> PeripheralsSummary {
@@ -39,9 +45,7 @@ pub fn collect_peripherals() -> PeripheralsSummary {
             continue;
         }
         // PnP problem_code 22 = CM_PROB_DISABLED (intentionally disabled by user/profile)
-        if dev.has_pnp_problem && dev.problem_code != 22 {
-            pnp_error_devices.push(format!("{} (code PnP {})", dev.name, dev.problem_code));
-        }
+        push_pnp_problem(&dev, true, &mut pnp_error_devices);
         if lower.contains("wi-fi")
             || lower.contains("wifi")
             || lower.contains("wireless")
@@ -66,24 +70,18 @@ pub fn collect_peripherals() -> PeripheralsSummary {
         if lower.contains("enumerator") || lower.contains("transport") {
             continue;
         }
-        if dev.has_pnp_problem {
-            pnp_error_devices.push(format!("{} (code PnP {})", dev.name, dev.problem_code));
-        }
+        push_pnp_problem(&dev, false, &mut pnp_error_devices);
         bluetooth_adapters.push(dev.name);
     }
 
     let mut cameras = Vec::new();
     for dev in enumerate_class_devices(&GUID_DEVCLASS_CAMERA) {
-        if dev.has_pnp_problem {
-            pnp_error_devices.push(format!("{} (code PnP {})", dev.name, dev.problem_code));
-        }
+        push_pnp_problem(&dev, false, &mut pnp_error_devices);
         cameras.push(dev.name);
     }
 
     for dev in enumerate_class_devices(&GUID_DEVCLASS_DISPLAY) {
-        if dev.has_pnp_problem {
-            pnp_error_devices.push(format!("{} (code PnP {})", dev.name, dev.problem_code));
-        }
+        push_pnp_problem(&dev, false, &mut pnp_error_devices);
     }
 
     let usb_devs = enumerate_class_devices(&GUID_DEVCLASS_USB);
@@ -93,9 +91,7 @@ pub fn collect_peripherals() -> PeripheralsSummary {
         if lower.contains("host controller") || lower.contains("contrôleur hôte") {
             usb_controllers_count += 1;
         }
-        if dev.has_pnp_problem {
-            pnp_error_devices.push(format!("{} (code PnP {})", dev.name, dev.problem_code));
-        }
+        push_pnp_problem(&dev, false, &mut pnp_error_devices);
     }
 
     let audio_outputs = collect_wave_out_names();

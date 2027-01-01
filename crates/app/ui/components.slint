@@ -1,118 +1,61 @@
-// Reusable UI components & official LAME informatique brand palette for LAME Scalpel.
+// Reusable Slint UI primitives built strictly on Theme tokens.
 
-export struct HardwareCardRow {
-    title: string,
-    status_symbol: string,
-    status_label: string,
-    // 0 = Observed, 1 = ToVerify, 2 = ProblemObserved, 3 = Unavailable
-    status_kind: int,
-    headline: string,
-    details_text: string,
-    plain_note: string,
-    provenance: string,
+import { Theme } from "./theme.slint";
+import { HardwareCardRow } from "./types.slint";
+
+export component OfficialBrandCartouche inherits Rectangle {
+    width: 156px;
+    height: 66px;
+    border-radius: Theme.radius-md;
+    background: Theme.brand-white;
+    border-width: 1px;
+    border-color: #D2E3F4;
+
+    HorizontalLayout {
+        padding: Theme.space-xs;
+        Image {
+            source: @image-url("../../../assets/branding/Logo_LAME_INFORMATIQUE_concept3.png");
+            source-clip-x: 132;
+            source-clip-y: 576;
+            source-clip-width: 1344;
+            source-clip-height: 616;
+            image-fit: contain;
+            width: 100%;
+            height: 100%;
+            accessible-role: image;
+            accessible-label: "Logo officiel LAME informatique";
+        }
+    }
 }
 
-export struct ClaimComparisonUi {
-    field: string,
-    claimed: string,
-    detected: string,
-    source: string,
-    status_symbol: string,
-    status_label: string,
-    status_kind: int,
-    explanation: string,
+export component SectionCard inherits Rectangle {
+    in property <color> custom-border: transparent;
+
+    background: Theme.bg-surface;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: custom-border != transparent ? custom-border : Theme.border;
 }
 
-export struct AdviceCardUi {
-    severity_kind: int,
-    severity_symbol: string,
-    severity_label: string,
-    title: string,
-    happening: string,
-    means: string,
-    free_action: string,
-    upgrade_option: string,
-    check_before_spending: string,
-    source_label: string,
+export component AppDivider inherits Rectangle {
+    height: 1px;
+    background: Theme.divider;
 }
 
-export struct UsageRowUi {
-    title: string,
-    verdict_symbol: string,
-    verdict_label: string,
-    verdict_kind: int,
-    explanation: string,
-    examples: string,
-    alternatives: string,
-    internet_note: string,
-    source_label: string,
-}
-
-export struct OemGuideUi {
-    family_name: string,
-    summary: string,
-    check_before_buying: string,
-    source_label: string,
-}
-
-export struct GuidedStepSummaryUi {
-    step_index: int,
-    title: string,
-    category: string,
-    status_symbol: string,
-    status_label: string,
-    status_kind: int,
-    summary: string,
-    evidence: string,
-}
-
-export struct KeyboardKeyUi {
-    label: string,
-    width_tenths: int,
-    tested: bool,
-}
-
-export struct ActiveCheckUi {
-    test_id: string,
-    title: string,
-    status_symbol: string,
-    status_label: string,
-    status_kind: int,
-    summary: string,
-    evidence: string,
-}
-
-export struct ComparedPcUi {
-    label: string,
-    date: string,
-    price_display: string,
-    cpu_summary: string,
-    ram_summary: string,
-    storage_summary: string,
-    battery_summary: string,
-    gpu_summary: string,
-    tests_done_summary: string,
-    focus_usage_summary: string,
-    alerts_count: int,
-}
-
+// Primary tab navigation with underline indicator (visually distinct from option toggles).
 export component NavTab inherits Rectangle {
     in property <string> label;
     in property <bool> active;
-    in property <bool> dark-mode;
     callback clicked();
 
-    height: 34px;
-    border-radius: 8px;
-    background: active
-        ? (dark-mode ? #00AFDD : #003C8A)
-        : (touch.has-hover ? (dark-mode ? #1D2D49 : #E3EEF8) : transparent);
-    border-width: focus-scope.has-focus ? 2px : 1px;
-    border-color: focus-scope.has-focus
-        ? #00AFDD
-        : (active ? transparent : (dark-mode ? #2C4164 : #C6D8EC));
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-sm;
+    background: touch.has-hover && !active ? Theme.bg-hover : transparent;
+    border-width: focus-scope.has-focus ? 2px : 0px;
+    border-color: Theme.focus-ring;
 
-    accessible-role: button;
+    accessible-role: tab;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
 
@@ -135,39 +78,45 @@ export component NavTab inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: Theme.space-md;
+        padding-right: Theme.space-md;
         alignment: center;
         Text {
             text: root.label;
-            font-size: 13px;
-            font-weight: root.active ? 700 : 600;
-            color: root.active
-                ? (root.dark-mode ? #0B1221 : #FFFFFF)
-                : (root.dark-mode ? #FFFFFF : #003C8A);
+            font-size: Theme.font-body;
+            font-weight: root.active ? 700 : 500;
+            color: root.active ? Theme.text-heading : Theme.text-secondary;
             vertical-alignment: center;
         }
     }
+
+    Rectangle {
+        y: parent.height - 2px;
+        height: root.active ? 2px : 0px;
+        width: parent.width;
+        background: Theme.dark-mode ? Theme.brand-cyan : Theme.brand-navy;
+    }
 }
 
-export component PrimaryButton inherits Rectangle {
+// Subtle segmented option toggle (distinct from primary navigation tabs and action buttons).
+export component SegmentedOption inherits Rectangle {
     in property <string> label;
+    in property <bool> active: false;
     in property <bool> enabled: true;
-    in property <bool> dark-mode;
-    in property <bool> danger: false;
     callback clicked();
 
-    height: 36px;
-    border-radius: 8px;
-    background: !enabled
-        ? (dark-mode ? #233350 : #9DBBD7)
-        : danger
-            ? (touch.pressed ? #92261C : (touch.has-hover ? #D3483A : #C0392B))
-            : (touch.pressed
-                ? #003C8A
-                : (touch.has-hover ? (dark-mode ? #00AFDD : #006FA3) : #0088C3));
-    border-width: focus-scope.has-focus ? 2px : 0px;
-    border-color: dark-mode ? #FFFFFF : #003C8A;
+    height: 30px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-sm;
+    background: active
+        ? Theme.bg-surface-subtle
+        : (touch.pressed && enabled
+            ? Theme.bg-surface-subtle
+            : (touch.has-hover && enabled ? Theme.bg-hover : Theme.bg-surface));
+    border-width: focus-scope.has-focus ? 2px : 1px;
+    border-color: focus-scope.has-focus
+        ? Theme.focus-ring
+        : (active ? (Theme.dark-mode ? Theme.brand-cyan : Theme.brand-blue) : Theme.border);
 
     accessible-role: button;
     accessible-label: root.label;
@@ -199,14 +148,80 @@ export component PrimaryButton inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
+        padding-left: Theme.space-md;
+        padding-right: Theme.space-md;
         alignment: center;
         Text {
             text: root.label;
-            font-size: 13px;
+            font-size: Theme.font-body;
+            font-weight: root.active ? 700 : 400;
+            color: !root.enabled
+                ? Theme.text-disabled
+                : (root.active ? Theme.text-heading : Theme.text-primary);
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: 34px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    background: !enabled
+        ? Theme.bg-disabled
+        : danger
+            ? (touch.pressed ? Theme.err-solid-pressed : (touch.has-hover ? Theme.err-solid-hover : Theme.err-solid))
+            : Theme.dark-mode
+                ? (touch.pressed ? Theme.brand-blue : (touch.has-hover ? #33C1E5 : Theme.brand-cyan))
+                : (touch.pressed ? #00285C : (touch.has-hover ? Theme.brand-blue : Theme.brand-navy));
+    border-width: focus-scope.has-focus ? 2px : (!enabled ? 1px : 0px);
+    border-color: focus-scope.has-focus ? Theme.focus-ring : Theme.border;
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    focus-scope := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (root.enabled && (event.text == Key.Return || event.text == " ")) {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            focus-scope.focus();
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-lg;
+        padding-right: Theme.space-lg;
+        alignment: center;
+        Text {
+            text: root.label;
+            font-size: Theme.font-body;
             font-weight: 700;
-            color: (root.dark-mode && touch.has-hover && root.enabled && !root.danger) ? #0B1221 : #FFFFFF;
+            color: !root.enabled
+                ? Theme.text-disabled
+                : (Theme.dark-mode && !root.danger ? Theme.brand-ink : Theme.brand-white);
             vertical-alignment: center;
         }
     }
@@ -216,18 +231,20 @@ export component SecondaryButton inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
     in property <bool> enabled: true;
-    in property <bool> dark-mode;
     callback clicked();
 
     height: 34px;
-    border-radius: 8px;
-    background: active
-        ? (dark-mode ? #00AFDD : #003C8A)
-        : (touch.has-hover && enabled ? (dark-mode ? #223555 : #E6F1FC) : (dark-mode ? #182742 : #FFFFFF));
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    background: !enabled
+        ? Theme.bg-disabled
+        : active
+            ? Theme.bg-surface-subtle
+            : (touch.pressed ? Theme.bg-surface-subtle : (touch.has-hover ? Theme.bg-hover : Theme.bg-surface));
     border-width: focus-scope.has-focus ? 2px : 1px;
     border-color: focus-scope.has-focus
-        ? #00AFDD
-        : (active ? transparent : (dark-mode ? #38517A : #ADC7E2));
+        ? Theme.focus-ring
+        : (active ? (Theme.dark-mode ? Theme.brand-cyan : Theme.brand-navy) : Theme.border);
 
     accessible-role: button;
     accessible-label: root.label;
@@ -259,18 +276,14 @@ export component SecondaryButton inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: Theme.space-md;
+        padding-right: Theme.space-md;
         alignment: center;
         Text {
             text: root.label;
-            font-size: 12px;
+            font-size: Theme.font-body;
             font-weight: 600;
-            color: !root.enabled
-                ? (dark-mode ? #6E829E : #8CA0B5)
-                : active
-                    ? (dark-mode ? #0B1221 : #FFFFFF)
-                    : (dark-mode ? #FFFFFF : #003C8A);
+            color: !root.enabled ? Theme.text-disabled : Theme.text-heading;
             vertical-alignment: center;
         }
     }
@@ -280,164 +293,219 @@ export component StatusPill inherits Rectangle {
     in property <string> symbol;
     in property <string> label;
     in property <int> kind;
-    in property <bool> dark-mode;
 
-    height: 26px;
-    border-radius: 6px;
+    height: 24px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-sm;
     border-width: 1px;
     background: kind == 0
-        ? (dark-mode ? #133324 : #E7F6ED)
+        ? Theme.ok-bg
         : kind == 1
-            ? (dark-mode ? #3B2610 : #FDF3E7)
+            ? Theme.warn-bg
             : kind == 2
-                ? (dark-mode ? #3D191B : #FCECEB)
-                : (dark-mode ? #1E2C42 : #EDF1F6);
+                ? Theme.err-bg
+                : Theme.neutral-bg;
     border-color: kind == 0
-        ? #1B8A4B
+        ? Theme.ok-border
         : kind == 1
-            ? #B25E00
+            ? Theme.warn-border
             : kind == 2
-                ? #C0392B
-                : (dark-mode ? #516684 : #6B7D94);
+                ? Theme.err-border
+                : Theme.neutral-border;
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 5px;
+        padding-left: Theme.space-sm;
+        padding-right: Theme.space-sm;
+        spacing: Theme.space-xs;
         alignment: center;
         Text {
-            text: root.symbol;
-            font-size: 12px;
+            text: root.symbol + " " + root.label;
+            font-size: Theme.font-meta;
             font-weight: 700;
             color: root.kind == 0
-                ? (root.dark-mode ? #7CE6AA : #156E3B)
+                ? Theme.ok-fg
                 : root.kind == 1
-                    ? (root.dark-mode ? #FFC574 : #8F4A00)
+                    ? Theme.warn-fg
                     : root.kind == 2
-                        ? (root.dark-mode ? #FF9C92 : #A4281D)
-                        : (root.dark-mode ? #C9D7E8 : #2E3D55);
-            vertical-alignment: center;
-        }
-        Text {
-            text: root.label;
-            font-size: 12px;
-            font-weight: 700;
-            color: root.kind == 0
-                ? (root.dark-mode ? #7CE6AA : #156E3B)
-                : root.kind == 1
-                    ? (root.dark-mode ? #FFC574 : #8F4A00)
-                    : root.kind == 2
-                        ? (root.dark-mode ? #FF9C92 : #A4281D)
-                        : (root.dark-mode ? #C9D7E8 : #2E3D55);
+                        ? Theme.err-fg
+                        : Theme.neutral-fg;
             vertical-alignment: center;
         }
     }
 }
 
-export component SectionCard inherits Rectangle {
-    in property <bool> dark-mode;
-    in property <color> custom-border: transparent;
+// Compact single-line count indicator for the 5-second overview strip on Home.
+export component SummaryCountChip inherits Rectangle {
+    in property <int> count;
+    in property <string> label;
+    in property <int> kind;
 
-    background: dark-mode ? #131E34 : #FFFFFF;
-    border-radius: 10px;
+    height: 26px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-sm;
     border-width: 1px;
-    border-color: custom-border != transparent
-        ? custom-border
-        : (dark-mode ? #293D61 : #C9D9EB);
-}
-
-export component OfficialBrandCartouche inherits Rectangle {
-    width: 152px;
-    height: 66px;
-    border-radius: 10px;
-    background: #FFFFFF;
-    border-width: 1px;
-    border-color: #D2E3F4;
+    background: kind == 0
+        ? Theme.ok-bg
+        : kind == 1
+            ? Theme.warn-bg
+            : kind == 2
+                ? Theme.err-bg
+                : Theme.neutral-bg;
+    border-color: kind == 0
+        ? Theme.ok-border
+        : kind == 1
+            ? Theme.warn-border
+            : kind == 2
+                ? Theme.err-border
+                : Theme.neutral-border;
 
     HorizontalLayout {
-        padding: 4px;
-        Image {
-            source: @image-url("../../../assets/branding/Logo_LAME_INFORMATIQUE_concept3.png");
-            source-clip-x: 132;
-            source-clip-y: 576;
-            source-clip-width: 1344;
-            source-clip-height: 616;
-            image-fit: contain;
-            width: 100%;
-            height: 100%;
-            accessible-role: image;
-            accessible-label: "Logo officiel LAME informatique";
+        padding-left: Theme.space-sm;
+        padding-right: Theme.space-sm;
+        alignment: center;
+        Text {
+            text: root.count + " " + root.label;
+            font-size: Theme.font-meta;
+            font-weight: 700;
+            color: root.kind == 0
+                ? Theme.ok-fg
+                : root.kind == 1
+                    ? Theme.warn-fg
+                    : root.kind == 2
+                        ? Theme.err-fg
+                        : Theme.neutral-fg;
+            vertical-alignment: center;
         }
     }
 }
 
-export component HardwareCard inherits Rectangle {
+// Global app header with the single official LAME logo instance.
+export component AppHeader inherits SectionCard {
+    in property <string> machine-banner;
+    in property <string> os-banner;
+    in property <string> collection-status;
+    in property <bool> is-loading;
+    in property <bool> portable-mode;
+    callback toggle-theme();
+    callback refresh-clicked();
+
+    HorizontalLayout {
+        padding: Theme.space-sm;
+        padding-left: Theme.space-md;
+        padding-right: Theme.space-md;
+        spacing: Theme.space-md;
+
+        OfficialBrandCartouche { }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: "LAME Scalpel — vérifiez un PC avant de payer";
+                font-size: Theme.font-title;
+                font-weight: 700;
+                color: Theme.text-heading;
+                overflow: elide;
+            }
+            Text {
+                text: root.machine-banner + (root.os-banner != "" ? " · " + root.os-banner : "");
+                font-size: Theme.font-body;
+                font-weight: 600;
+                color: Theme.text-accent;
+                overflow: elide;
+            }
+            Text {
+                text: root.collection-status + " · On répare, on conseille, on simplifie";
+                font-size: Theme.font-meta;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            spacing: Theme.space-xs;
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                SecondaryButton {
+                    label: Theme.dark-mode ? "Mode clair" : "Mode sombre";
+                    clicked => { root.toggle-theme(); }
+                }
+                PrimaryButton {
+                    label: root.is-loading ? "Lecture..." : "Actualiser le relevé";
+                    enabled: !root.is-loading;
+                    clicked => { root.refresh-clicked(); }
+                }
+            }
+            if root.portable-mode: Text {
+                text: "Mode portable USB actif";
+                font-size: Theme.font-meta;
+                font-weight: 600;
+                color: Theme.ok-fg;
+                horizontal-alignment: right;
+            }
+        }
+    }
+}
+
+// Flat hardware card without nested card borders.
+export component HardwareCard inherits SectionCard {
     in property <HardwareCardRow> data;
-    in property <bool> dark-mode;
     in property <bool> show-details: true;
 
-    background: dark-mode ? #131E34 : #FFFFFF;
-    border-radius: 10px;
-    border-width: 1px;
-    border-color: dark-mode ? #2A3F63 : #C9D9EB;
-
     VerticalLayout {
-        padding: 14px;
-        spacing: 7px;
+        padding: Theme.space-md;
+        spacing: Theme.space-xs;
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.space-sm;
             Text {
                 text: root.data.title;
-                font-size: 15px;
+                font-size: Theme.font-heading;
                 font-weight: 700;
-                color: root.dark-mode ? #00AFDD : #003C8A;
+                color: Theme.text-heading;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
-                wrap: word-wrap;
+                overflow: elide;
             }
             StatusPill {
                 symbol: root.data.status_symbol;
                 label: root.data.status_label;
                 kind: root.data.status_kind;
-                dark-mode: root.dark-mode;
             }
         }
 
         Text {
             text: root.data.headline;
-            font-size: 14px;
+            font-size: Theme.font-body;
             font-weight: 700;
-            color: root.dark-mode ? #FFFFFF : #0B1221;
+            color: Theme.text-primary;
             wrap: word-wrap;
         }
 
         if root.show-details && root.data.details_text != "": Text {
             text: root.data.details_text;
-            font-size: 12px;
-            color: root.dark-mode ? #D2DFEE : #2E3D55;
+            font-size: Theme.font-meta;
+            color: Theme.text-secondary;
             wrap: word-wrap;
         }
 
-        Rectangle {
-            background: root.dark-mode ? #1B2B49 : #F2F7FC;
-            border-radius: 6px;
-            VerticalLayout {
-                padding: 8px;
-                Text {
-                    text: root.data.plain_note;
-                    font-size: 12px;
-                    color: root.dark-mode ? #EBF3FB : #0B1221;
-                    wrap: word-wrap;
-                }
-            }
+        AppDivider { }
+
+        Text {
+            text: root.data.plain_note;
+            font-size: Theme.font-meta;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
         }
 
         Text {
             text: "Origine : " + root.data.provenance;
-            font-size: 11px;
+            font-size: Theme.font-meta;
             font-weight: 600;
-            color: root.dark-mode ? #8DB4DB : #4C637E;
+            color: Theme.text-muted;
             wrap: word-wrap;
         }
     }

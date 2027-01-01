@@ -1,0 +1,242 @@
+// Tab 0 — Accueil: immediate 5-second overview, context toggles, primary actions, and seller checklist.
+
+import { Theme } from "../theme.slint";
+import { HardwareCardRow } from "../types.slint";
+import {
+    AppDivider,
+    PrimaryButton,
+    SecondaryButton,
+    SectionCard,
+    SegmentedOption,
+    StatusPill,
+    SummaryCountChip,
+} from "../components.slint";
+
+export component HomeView inherits VerticalLayout {
+    in-out property <int> purchase-condition-index;
+    in-out property <int> machine-kind-index;
+    in property <[HardwareCardRow]> hardware-cards;
+    in property <int> summary-observed-count;
+    in property <int> summary-verify-count;
+    in property <int> summary-problem-count;
+    in property <int> summary-unavailable-count;
+
+    callback context-changed();
+    callback start-inspection();
+    callback open-mon-pc();
+    callback open-compare();
+
+    spacing: Theme.space-md;
+
+    // Context & primary workflow card
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            VerticalLayout {
+                spacing: Theme.space-xs;
+                Text {
+                    text: "Vérifions ce PC étape par étape avant toute décision";
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: "100 % hors ligne, lecture seule par défaut, sans compte ni publicité — adapté aux PC neufs, d'occasion ou déjà achetés.";
+                    font-size: Theme.font-body;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-xl;
+                VerticalLayout {
+                    spacing: Theme.space-xs;
+                    Text {
+                        text: "Situation de contrôle";
+                        font-size: Theme.font-meta;
+                        font-weight: 700;
+                        color: Theme.text-muted;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        SegmentedOption {
+                            label: "Achat d'occasion";
+                            active: root.purchase-condition-index == 0;
+                            clicked => { root.purchase-condition-index = 0; root.context-changed(); }
+                        }
+                        SegmentedOption {
+                            label: "Achat neuf";
+                            active: root.purchase-condition-index == 1;
+                            clicked => { root.purchase-condition-index = 1; root.context-changed(); }
+                        }
+                        SegmentedOption {
+                            label: "Mon PC actuel";
+                            active: root.purchase-condition-index == 2;
+                            clicked => { root.purchase-condition-index = 2; root.context-changed(); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: Theme.space-xs;
+                    Text {
+                        text: "Format du PC";
+                        font-size: Theme.font-meta;
+                        font-weight: 700;
+                        color: Theme.text-muted;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        SegmentedOption {
+                            label: "PC portable";
+                            active: root.machine-kind-index == 0;
+                            clicked => { root.machine-kind-index = 0; root.context-changed(); }
+                        }
+                        SegmentedOption {
+                            label: "PC de bureau";
+                            active: root.machine-kind-index == 1;
+                            clicked => { root.machine-kind-index = 1; root.context-changed(); }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            AppDivider { }
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                PrimaryButton {
+                    label: "Démarrer l'inspection (8 étapes)";
+                    clicked => { root.start-inspection(); }
+                }
+                SecondaryButton {
+                    label: "Voir Mon PC";
+                    clicked => { root.open-mon-pc(); }
+                }
+                SecondaryButton {
+                    label: "Comparer l'annonce";
+                    clicked => { root.open-compare(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+    }
+
+    // Immediate 5-second overview with factual counts (no invented score)
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-sm;
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                Text {
+                    text: "Aperçu immédiat de cette machine";
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                SummaryCountChip { count: root.summary-observed-count; label: "relevés"; kind: 0; }
+                SummaryCountChip { count: root.summary-verify-count; label: "à vérifier"; kind: 1; }
+                if root.summary-problem-count > 0: SummaryCountChip {
+                    count: root.summary-problem-count;
+                    label: "problème(s)";
+                    kind: 2;
+                }
+                if root.summary-unavailable-count > 0: SummaryCountChip {
+                    count: root.summary-unavailable-count;
+                    label: "indispo.";
+                    kind: 3;
+                }
+            }
+
+            AppDivider { }
+
+            for card[idx] in root.hardware-cards: VerticalLayout {
+                spacing: 0px;
+                if idx > 0: AppDivider { }
+                HorizontalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: Theme.space-md;
+                    Text {
+                        text: card.title;
+                        font-size: Theme.font-body;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        width: 210px;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: card.headline;
+                        font-size: Theme.font-body;
+                        color: Theme.text-secondary;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                    StatusPill {
+                        symbol: card.status_symbol;
+                        label: card.status_label;
+                        kind: card.status_kind;
+                    }
+                }
+            }
+        }
+    }
+
+    // Compact seller reminders strip (2x2 layout, no dead vertical space)
+    SectionCard {
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-sm;
+            Text {
+                text: "Bonnes pratiques face au vendeur";
+                font-size: Theme.font-heading;
+                font-weight: 700;
+                color: Theme.text-heading;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-lg;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text {
+                        text: "• Demandez l'accord du vendeur avant de brancher votre clé USB.";
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "• Ne retirez jamais la clé contenant LAME Scalpel pendant qu'elle tourne.";
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    Text {
+                        text: "• Aucune note automatique : vérifiez les faits avec les conseils.";
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "• Un logiciel ne détecte ni les réparations internes, ni une future panne.";
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

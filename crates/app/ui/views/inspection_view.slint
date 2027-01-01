@@ -1,0 +1,726 @@
+// Tab 1 — Inspection: 8 guided physical steps + bounded active checks.
+
+import { CheckBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ActiveCheckUi, GuidedStepSummaryUi, KeyboardKeyUi } from "../types.slint";
+import {
+    AppDivider,
+    PrimaryButton,
+    SecondaryButton,
+    SectionCard,
+    SegmentedOption,
+    StatusPill,
+} from "../components.slint";
+
+export component InspectionView inherits VerticalLayout {
+    in-out property <int> inspection-submode;
+    in-out property <int> guided-step;
+    in property <[GuidedStepSummaryUi]> guided-steps;
+
+    // Screen test trigger
+    in-out property <bool> screen-overlay-active;
+    in-out property <int> screen-color-index;
+
+    // Keyboard state
+    in-out property <bool> keyboard-qwerty;
+    in property <int> keyboard-tested-count;
+    in property <int> keyboard-total-count;
+    in property <string> keyboard-last-key;
+    in property <[KeyboardKeyUi]> kbd-row-0;
+    in property <[KeyboardKeyUi]> kbd-row-1;
+    in property <[KeyboardKeyUi]> kbd-row-2;
+    in property <[KeyboardKeyUi]> kbd-row-3;
+    in property <[KeyboardKeyUi]> kbd-row-4;
+
+    // Pointer / touchpad
+    in-out property <bool> pointer-testing-touchpad;
+    in-out property <int> pointer-move-count;
+    in-out property <bool> pointer-left-clicked;
+    in-out property <bool> pointer-right-clicked;
+    in-out property <bool> pointer-scrolled;
+
+    // Audio / Mic / Webcam / USB / Physical
+    in-out property <string> audio-feedback;
+    in-out property <bool> mic-consent-given;
+    in-out property <int> mic-level-percent;
+    in-out property <string> mic-feedback;
+    in-out property <bool> webcam-consent-given;
+    in-out property <bool> webcam-has-preview;
+    in property <image> webcam-preview-image;
+    in-out property <string> webcam-feedback;
+    in-out property <bool> usb-watch-active;
+    in-out property <string> usb-feedback;
+    in property <string> physical-charger-summary;
+
+    // Active bounded checks
+    in property <[ActiveCheckUi]> active-checks;
+    in-out property <bool> active-check-running;
+    in-out property <string> active-check-progress;
+
+    callback guided-step-selected(int);
+    callback guided-mark-outcome(int, int, string);
+    callback kbd-layout-toggled(bool);
+    callback kbd-key-pressed(string);
+    callback kbd-reset();
+    callback audio-play-channel(int);
+    callback mic-measure-clicked();
+    callback webcam-capture-clicked();
+    callback webcam-clear-clicked();
+    callback usb-watch-start();
+    callback usb-watch-stop();
+    callback active-check-start(string);
+    callback active-check-cancel();
+    callback open-reports();
+
+    spacing: Theme.space-sm;
+
+    HorizontalLayout {
+        spacing: Theme.space-sm;
+        SegmentedOption {
+            label: "Tests physiques guidés (8 étapes)";
+            active: root.inspection-submode == 0;
+            clicked => { root.inspection-submode = 0; }
+        }
+        SegmentedOption {
+            label: "Vérifications actives bornées (CPU / RAM / Disque)";
+            active: root.inspection-submode == 1;
+            clicked => { root.inspection-submode = 1; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+
+    // --- SUBMODE 0: GUIDED STEPS ---
+    if root.inspection-submode == 0: HorizontalLayout {
+        spacing: Theme.space-md;
+
+        // Compact left checklist so all 8 steps remain visible at 1180x676
+        SectionCard {
+            width: 264px;
+            VerticalLayout {
+                padding: Theme.space-sm;
+                spacing: 2px;
+                Text {
+                    text: "Progression des vérifications";
+                    font-size: Theme.font-body;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                }
+                for item in root.guided-steps: Rectangle {
+                    border-radius: Theme.radius-sm;
+                    background: root.guided-step == item.step_index
+                        ? Theme.bg-surface-subtle
+                        : (step-touch.has-hover ? Theme.bg-hover : transparent);
+                    border-width: root.guided-step == item.step_index ? 1px : 0px;
+                    border-color: Theme.dark-mode ? Theme.brand-cyan : Theme.brand-blue;
+                    accessible-role: button;
+                    accessible-label: item.title + " — " + item.status_label;
+                    accessible-action-default => { root.guided-step-selected(item.step_index); }
+                    step-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.guided-step-selected(item.step_index); }
+                    }
+                    HorizontalLayout {
+                        padding-left: Theme.space-sm;
+                        padding-right: Theme.space-sm;
+                        padding-top: 3px;
+                        padding-bottom: 3px;
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: item.status_symbol;
+                            font-size: Theme.font-body;
+                            font-weight: 700;
+                            color: item.status_kind == 0
+                                ? Theme.ok-fg
+                                : item.status_kind == 1
+                                    ? Theme.warn-fg
+                                    : item.status_kind == 2
+                                        ? Theme.err-fg
+                                        : Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 0px;
+                            Text {
+                                text: item.title;
+                                font-size: Theme.font-meta;
+                                font-weight: root.guided-step == item.step_index ? 700 : 600;
+                                color: Theme.text-primary;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: item.status_label;
+                                font-size: Theme.font-meta;
+                                color: Theme.text-muted;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Active step detail (top-aligned, no wasted vertical canyon)
+        SectionCard {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: Theme.space-lg;
+                spacing: Theme.space-md;
+                alignment: start;
+
+                // Step 0: Screen colors
+                if root.guided-step == 0: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 1 / 8 — Contrôle visuel de l'écran";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    Text {
+                        text: "Affichez successivement Blanc, Noir, Rouge, Vert et Bleu pour repérer des pixels figés, taches blanches ou traits anormaux. Aucun clignotement rapide n'est utilisé.";
+                        font-size: Theme.font-body;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        SecondaryButton {
+                            label: "Afficher plein format (Échap)";
+                            clicked => {
+                                root.screen-color-index = 0;
+                                root.screen-overlay-active = true;
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    AppDivider { }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton {
+                            label: "Écran uniforme OK";
+                            clicked => { root.guided-mark-outcome(0, 0, "Couleurs unies inspectées visuellement."); }
+                        }
+                        PrimaryButton {
+                            label: "Défaut visible";
+                            danger: true;
+                            clicked => { root.guided-mark-outcome(0, 1, "Défaut d'affichage observé."); }
+                        }
+                        SecondaryButton {
+                            label: "Passer";
+                            clicked => { root.guided-mark-outcome(0, 3, "Étape passée par l'utilisateur."); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 1: Keyboard AZERTY / QWERTY
+                if root.guided-step == 1: VerticalLayout {
+                    spacing: Theme.space-sm;
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: "Étape 2 / 8 — Clavier (" + root.keyboard-tested-count + " / " + root.keyboard-total-count + ")";
+                            font-size: Theme.font-heading;
+                            font-weight: 700;
+                            color: Theme.text-heading;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                        SegmentedOption {
+                            label: root.keyboard-qwerty ? "Passer en AZERTY" : "Passer en QWERTY";
+                            clicked => { root.kbd-layout-toggled(!root.keyboard-qwerty); }
+                        }
+                        SecondaryButton {
+                            label: "Réinitialiser";
+                            clicked => { root.kbd-reset(); }
+                        }
+                    }
+                    Text {
+                        text: "Cliquez dans le cadre puis appuyez sur chaque touche : aucun historique n'est enregistré. "
+                            + (root.keyboard-last-key != "" ? "Dernière touche : " + root.keyboard-last-key : "");
+                        font-size: Theme.font-meta;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        border-width: 2px;
+                        border-color: kbd-focus.has-focus ? Theme.focus-ring : Theme.border;
+                        background: Theme.bg-surface-subtle;
+                        kbd-focus := FocusScope {
+                            key-pressed(event) => {
+                                root.kbd-key-pressed(event.text);
+                                return accept;
+                            }
+                        }
+                        TouchArea { clicked => { kbd-focus.focus(); } }
+                        VerticalLayout {
+                            padding: Theme.space-sm;
+                            spacing: Theme.space-xs;
+                            Text {
+                                text: kbd-focus.has-focus ? "Capture clavier active" : "Cliquez ici pour activer le test clavier";
+                                font-size: Theme.font-meta;
+                                font-weight: 700;
+                                color: kbd-focus.has-focus ? Theme.ok-fg : Theme.warn-fg;
+                            }
+                            for row in [root.kbd-row-0, root.kbd-row-1, root.kbd-row-2, root.kbd-row-3, root.kbd-row-4]: HorizontalLayout {
+                                spacing: 4px;
+                                for k in row: Rectangle {
+                                    height: 28px;
+                                    horizontal-stretch: k.width_tenths;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: 1px;
+                                    background: k.tested ? Theme.ok-border : Theme.bg-surface;
+                                    border-color: k.tested ? Theme.ok-border : Theme.border;
+                                    Text {
+                                        text: k.label;
+                                        font-size: Theme.font-meta;
+                                        font-weight: 700;
+                                        color: k.tested ? Theme.brand-white : Theme.text-primary;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton {
+                            label: "Clavier validé";
+                            clicked => { root.guided-mark-outcome(1, 0, "Touches testées sans blocage (" + root.keyboard-tested-count + " touches)."); }
+                        }
+                        PrimaryButton {
+                            label: "Touche défaillante";
+                            danger: true;
+                            clicked => { root.guided-mark-outcome(1, 1, "Une ou plusieurs touches n'ont pas répondu."); }
+                        }
+                        SecondaryButton {
+                            label: "Passer";
+                            clicked => { root.guided-mark-outcome(1, 3, "Étape passée."); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 2: Pointer / Touchpad
+                if root.guided-step == 2: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 3 / 8 — Pavé tactile et souris";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    Text {
+                        text: "Sur un portable, vérifiez bien le pavé tactile intégré (pas uniquement une souris USB externe).";
+                        font-size: Theme.font-body;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        SegmentedOption {
+                            label: "Pavé tactile intégré";
+                            active: root.pointer-testing-touchpad;
+                            clicked => { root.pointer-testing-touchpad = true; }
+                        }
+                        SegmentedOption {
+                            label: "Souris externe";
+                            active: !root.pointer-testing-touchpad;
+                            clicked => { root.pointer-testing-touchpad = false; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Rectangle {
+                        height: 112px;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.brand-blue;
+                        background: Theme.bg-surface-subtle;
+                        TouchArea {
+                            moved => { root.pointer-move-count += 1; }
+                            pointer-event(event) => {
+                                if (event.kind == PointerEventKind.down) {
+                                    if (event.button == PointerEventButton.left) { root.pointer-left-clicked = true; }
+                                    if (event.button == PointerEventButton.right) { root.pointer-right-clicked = true; }
+                                }
+                            }
+                            scroll-event(event) => {
+                                root.pointer-scrolled = true;
+                                return accept;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: Theme.space-xs;
+                            Text {
+                                text: "Déplacez le curseur, cliquez gauche/droit et défilez ici";
+                                font-size: Theme.font-body;
+                                font-weight: 700;
+                                color: Theme.text-heading;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "Mouvements : " + root.pointer-move-count
+                                    + " · Clic G : " + (root.pointer-left-clicked ? "OK" : "—")
+                                    + " · Clic D : " + (root.pointer-right-clicked ? "OK" : "—")
+                                    + " · Défilement : " + (root.pointer-scrolled ? "OK" : "—");
+                                font-size: Theme.font-meta;
+                                font-weight: 600;
+                                color: Theme.ok-fg;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton {
+                            label: root.pointer-testing-touchpad ? "Pavé tactile validé" : "Souris validée";
+                            clicked => {
+                                root.guided-mark-outcome(2, 0,
+                                    (root.pointer-testing-touchpad ? "Pavé tactile intégré" : "Souris externe") + " testé (G/D/défilement).");
+                            }
+                        }
+                        PrimaryButton {
+                            label: "Problème observé";
+                            danger: true;
+                            clicked => { root.guided-mark-outcome(2, 1, "Curseur instable ou bouton inactif."); }
+                        }
+                        SecondaryButton {
+                            label: "Passer";
+                            clicked => { root.guided-mark-outcome(2, 3, "Étape passée."); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 3: Audio L/R
+                if root.guided-step == 3: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 4 / 8 — Audio stéréo (haut-parleurs & casque)";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    Text {
+                        text: "Jouez un signal doux à gauche puis à droite. Vérifiez ensuite avec un casque si la prise jack est utile.";
+                        font-size: Theme.font-body;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        SecondaryButton { label: "Gauche (440 Hz)"; clicked => { root.audio-play-channel(0); } }
+                        SecondaryButton { label: "Droite (523 Hz)"; clicked => { root.audio-play-channel(1); } }
+                        SecondaryButton { label: "Stéréo"; clicked => { root.audio-play-channel(2); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text { text: root.audio-feedback; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-accent; wrap: word-wrap; }
+                    AppDivider { }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton { label: "Son clair G/D OK"; clicked => { root.guided-mark-outcome(3, 0, "Voies gauche et droite audibles sans saturation."); } }
+                        PrimaryButton { label: "Voie muette / défaut"; danger: true; clicked => { root.guided-mark-outcome(3, 1, "Défaut audio observé."); } }
+                        SecondaryButton { label: "Passer"; clicked => { root.guided-mark-outcome(3, 3, "Étape passée."); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 4: Microphone
+                if root.guided-step == 4: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 5 / 8 — Microphone (RAM uniquement)";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    CheckBox {
+                        text: "J'autorise la mesure du niveau micro pendant 1,4 s (en mémoire vive, zéro fichier enregistré).";
+                        checked <=> root.mic-consent-given;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-md;
+                        SecondaryButton {
+                            label: "Mesurer le micro (1,4 s)";
+                            enabled: root.mic-consent-given;
+                            clicked => { root.mic-measure-clicked(); }
+                        }
+                        Text {
+                            text: "Niveau crête : " + root.mic-level-percent + " %";
+                            font-size: Theme.font-body;
+                            font-weight: 700;
+                            color: Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Rectangle {
+                        height: 12px;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.bg-surface-subtle;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            height: 12px;
+                            border-radius: Theme.radius-sm;
+                            width: parent.width * (root.mic-level-percent / 100.0);
+                            background: root.mic-level-percent > 4 ? Theme.ok-border : Theme.brand-blue;
+                        }
+                    }
+                    Text { text: root.mic-feedback; font-size: Theme.font-meta; color: Theme.text-secondary; wrap: word-wrap; }
+                    AppDivider { }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton { label: "Micro réactif OK"; clicked => { root.guided-mark-outcome(4, 0, "Microphone testé (" + root.mic-level-percent + " % crête)."); } }
+                        PrimaryButton { label: "Micro inactif"; danger: true; clicked => { root.guided-mark-outcome(4, 1, "Aucun signal microphone capté."); } }
+                        SecondaryButton { label: "Passer"; clicked => { root.guided-mark-outcome(4, 3, "Étape passée."); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 5: Webcam
+                if root.guided-step == 5: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 6 / 8 — Webcam (aperçu temporaire en RAM)";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    CheckBox {
+                        text: "J'autorise la capture d'une image de contrôle en mémoire vive (aucune image enregistrée sur disque).";
+                        checked <=> root.webcam-consent-given;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        SecondaryButton {
+                            label: "Capturer un aperçu";
+                            enabled: root.webcam-consent-given;
+                            clicked => { root.webcam-capture-clicked(); }
+                        }
+                        if root.webcam-has-preview: SecondaryButton {
+                            label: "Effacer l'aperçu";
+                            clicked => { root.webcam-clear-clicked(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    if root.webcam-has-preview: Rectangle {
+                        height: 170px;
+                        border-radius: Theme.radius-md;
+                        background: Theme.brand-ink;
+                        Image {
+                            source: root.webcam-preview-image;
+                            image-fit: contain;
+                            width: 100%;
+                            height: 100%;
+                        }
+                    }
+                    Text { text: root.webcam-feedback; font-size: Theme.font-meta; color: Theme.text-secondary; wrap: word-wrap; }
+                    AppDivider { }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton { label: "Image webcam OK"; clicked => { root.guided-mark-outcome(5, 0, "Aperçu webcam validé visuellement."); } }
+                        PrimaryButton { label: "Problème / Voile"; danger: true; clicked => { root.guided-mark-outcome(5, 1, "Webcam non fonctionnelle ou image défectueuse."); } }
+                        SecondaryButton { label: "Passer"; clicked => { root.guided-mark-outcome(5, 3, "Étape passée."); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 6: USB ports
+                if root.guided-step == 6: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 7 / 8 — Ports USB (avec une 2e clé)";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    Rectangle {
+                        border-radius: Theme.radius-sm;
+                        border-width: 1px;
+                        border-color: Theme.warn-border;
+                        background: Theme.warn-bg;
+                        VerticalLayout {
+                            padding: Theme.space-sm;
+                            Text {
+                                text: "IMPORTANT : Ne retirez jamais la clé USB qui exécute LAME Scalpel. Testez les autres ports avec une deuxième clé ou souris USB.";
+                                font-size: Theme.font-meta;
+                                font-weight: 700;
+                                color: Theme.warn-fg;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        SecondaryButton {
+                            label: root.usb-watch-active ? "Surveillance active..." : "Surveiller les ports USB";
+                            enabled: !root.usb-watch-active;
+                            clicked => { root.usb-watch-start(); }
+                        }
+                        if root.usb-watch-active: SecondaryButton {
+                            label: "Arrêter l'écoute";
+                            clicked => { root.usb-watch-stop(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text { text: root.usb-feedback; font-size: Theme.font-meta; font-weight: 600; color: Theme.text-primary; wrap: word-wrap; }
+                    AppDivider { }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton { label: "Ports USB OK"; clicked => { root.guided-mark-outcome(6, 0, "Insertion USB reconnue sur les ports essayés."); } }
+                        PrimaryButton { label: "Port muet / défaut"; danger: true; clicked => { root.guided-mark-outcome(6, 1, "Port USB inactif ou instable."); } }
+                        SecondaryButton { label: "Passer"; clicked => { root.guided-mark-outcome(6, 3, "Étape passée."); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                // Step 7: Physical, hinges & charger
+                if root.guided-step == 7: VerticalLayout {
+                    spacing: Theme.space-md;
+                    Text {
+                        text: "Étape 8 / 8 — Châssis, charnières et chargeur";
+                        font-size: Theme.font-heading;
+                        font-weight: 700;
+                        color: Theme.text-heading;
+                    }
+                    Text {
+                        text: "• Jeu ou craquement des charnières en ouvrant/fermant l'écran lentement (aucun scintillement).\n• Vis manquantes, coque fêlée ou déformée, traces de liquide près du clavier.\n• État du câble chargeur : pas de coupure ni faux contact en bougeant l'embout.";
+                        font-size: Theme.font-body;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Secteur / batterie lu par Windows : " + root.physical-charger-summary;
+                        font-size: Theme.font-meta;
+                        font-weight: 600;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    AppDivider { }
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        PrimaryButton { label: "Châssis & chargeur OK"; clicked => { root.guided-mark-outcome(7, 0, "Châssis, charnières et chargeur vérifiés."); } }
+                        SecondaryButton { label: "Point à surveiller"; clicked => { root.guided-mark-outcome(7, 2, "Détail physique à préciser avec le vendeur."); } }
+                        PrimaryButton { label: "Défaut physique"; danger: true; clicked => { root.guided-mark-outcome(7, 1, "Faux contact chargeur ou dommage châssis."); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                }
+
+                AppDivider { }
+
+                HorizontalLayout {
+                    spacing: Theme.space-sm;
+                    SecondaryButton {
+                        label: "Précédent";
+                        enabled: root.guided-step > 0;
+                        clicked => { root.guided-step-selected(root.guided-step - 1); }
+                    }
+                    SecondaryButton {
+                        label: "Suivant";
+                        enabled: root.guided-step < 7;
+                        clicked => { root.guided-step-selected(root.guided-step + 1); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    SecondaryButton {
+                        label: "Voir le rapport";
+                        clicked => { root.open-reports(); }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- SUBMODE 1: BOUNDED ACTIVE CHECKS ---
+    if root.inspection-submode == 1: VerticalLayout {
+        spacing: Theme.space-md;
+        SectionCard {
+            VerticalLayout {
+                padding: Theme.space-md;
+                spacing: Theme.space-sm;
+                Text {
+                    text: "Vérifications actives bornées et annulables";
+                    font-size: Theme.font-heading;
+                    font-weight: 700;
+                    color: Theme.text-heading;
+                }
+                Text {
+                    text: "Contrôles plafonnés : CPU <= 10 s, RAM <= 128 Mio, Disque <= 32 Mio en dossier temporaire utilisateur. Aucun test lourd de torture GPU 3D.";
+                    font-size: Theme.font-body;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+                if root.active-check-running: HorizontalLayout {
+                    spacing: Theme.space-sm;
+                    Text {
+                        text: root.active-check-progress;
+                        font-size: Theme.font-body;
+                        font-weight: 700;
+                        color: Theme.text-accent;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    PrimaryButton {
+                        label: "Arrêter";
+                        danger: true;
+                        clicked => { root.active-check-cancel(); }
+                    }
+                }
+            }
+        }
+
+        SectionCard {
+            VerticalLayout {
+                padding: Theme.space-md;
+                spacing: 0px;
+                for chk[idx] in root.active-checks: VerticalLayout {
+                    if idx > 0: AppDivider { }
+                    VerticalLayout {
+                        padding-top: Theme.space-sm;
+                        padding-bottom: Theme.space-sm;
+                        spacing: Theme.space-xs;
+                        HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            Text {
+                                text: chk.title;
+                                font-size: Theme.font-body;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+                            StatusPill {
+                                symbol: chk.status_symbol;
+                                label: chk.status_label;
+                                kind: chk.status_kind;
+                            }
+                            PrimaryButton {
+                                label: "Lancer";
+                                enabled: !root.active-check-running;
+                                clicked => { root.active-check-start(chk.test_id); }
+                            }
+                        }
+                        Text {
+                            text: chk.summary;
+                            font-size: Theme.font-meta;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                        if chk.evidence != "": Text {
+                            text: "Détails : " + chk.evidence;
+                            font-size: Theme.font-meta;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

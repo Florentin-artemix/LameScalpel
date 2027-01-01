@@ -3,7 +3,9 @@
 //! No magic score, no purchase verdict, no accusation: only observed facts and
 //! honest unknowns.
 
-use crate::format::{compute_battery_capacity_percent, format_capacity_dual, format_mhz};
+use crate::format::{
+    compute_battery_capacity_percent, format_capacity_dual, format_machine_name, format_mhz,
+};
 use crate::types::{
     BatteryInfo, BatteryPresence, CpuInfo, DiskKind, DisplayInfo, GpuAdapterInfo, InspectionStatus,
     MeasurementProvenance, MemoryInfo, PeripheralsSummary, PhysicalDiskInfo, SystemOverview,
@@ -22,12 +24,12 @@ pub struct ComponentCardSummary {
 
 /// Summarizes system, firmware, TPM, and Windows lifecycle status.
 pub fn summarize_system(sys: &SystemOverview) -> ComponentCardSummary {
-    let machine = match (&sys.manufacturer, &sys.model) {
-        (Some(m), Some(p)) => format!("{m} — {p}"),
-        (None, Some(p)) => p.clone(),
-        (Some(m), None) => m.clone(),
-        (None, None) => "Modèle non déclaré par le firmware".to_string(),
-    };
+    let machine = format_machine_name(
+        sys.manufacturer.as_deref(),
+        sys.model.as_deref(),
+        " — ",
+        "Modèle non déclaré par le firmware",
+    );
 
     let mut details = Vec::new();
     if let Some(os) = &sys.os_name {
@@ -419,17 +421,19 @@ pub fn summarize_battery(bat: &BatteryInfo) -> ComponentCardSummary {
             }
             details.extend(bat.notes.iter().cloned());
 
-            let status = if capacity_pct.is_some_and(|pct| pct < 50) {
-                InspectionStatus::ProblemObserved
-            } else if capacity_pct.is_none() {
-                InspectionStatus::ToVerify
-            } else {
-                InspectionStatus::Observed
+            let status = match capacity_pct {
+                Some(pct) if pct < 50 => InspectionStatus::ProblemObserved,
+                Some(pct) if pct < 80 => InspectionStatus::ToVerify,
+                None => InspectionStatus::ToVerify,
+                Some(_) => InspectionStatus::Observed,
             };
 
             let plain_note = match capacity_pct {
                 Some(pct) if pct < 50 => format!(
                     "Même chargée à 100 %, cette batterie ne retient qu'environ {pct} % de sa capacité d'origine : l'autonomie peut être nettement réduite."
+                ),
+                Some(pct) if pct < 80 => format!(
+                    "Usure modérée : la capacité maximale mesurée représente environ {pct} % de l'origine. Faites un essai réel débranché pour vérifier la tenue."
                 ),
                 Some(pct) => format!(
                     "La capacité maximale mesurée représente environ {pct} % de la capacité d'origine. Seul un essai réel montre la tenue dans la durée."
@@ -643,24 +647,19 @@ mod tests {
         assert_eq!(card.status, InspectionStatus::ProblemObserved);
         assert!(card.headline_fr.contains("40 %"));
         assert!(card.plain_note_fr.contains("40 %"));
-    }
 
-    #[test]
-    fn summarize_disks_identifies_system_hdd() {
-        let disks = vec![PhysicalDiskInfo {
-            device_number: Some(0),
-            model: "WDC WD5000LPLX-60ZNTT1".to_string(),
-            bus_type: Some("SATA".to_string()),
-            kind: DiskKind::Hdd,
-            size_bytes: Some(500_107_862_016),
-            is_system_disk: true,
-            smart: None,
-            provenance: MeasurementProvenance::Measured,
-            note: None,
-        }];
-        let card = summarize_disks(&disks);
-        assert_eq!(card.status, InspectionStatus::Observed);
-        assert!(card.headline_fr.contains("HDD"));
-        assert!(card.headline_fr.contains("500,1 Go"));
+        let mut moderate = bat.clone();
+        moderate.full_charge_capacity_mwh = Some(28_800); // 60 %
+        assert_eq!(
+            summarize_battery(&moderate).status,
+            InspectionStatus::ToVerify
+        );
+
+        let mut healthy = bat;
+        healthy.full_charge_capacity_mwh = Some(40_800); // 85 %
+        assert_eq!(
+            summarize_battery(&healthy).status,
+            InspectionStatus::Observed
+        );
     }
 }

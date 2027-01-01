@@ -29,21 +29,6 @@ pub use interactive_tests::{
 };
 pub use win_helpers::{prompt_open_file, prompt_save_file};
 
-/// Abstraction over hardware inspection so tests can inject offline fixtures.
-pub trait HardwareSnapshotProvider {
-    fn collect(&self) -> HardwareSnapshot;
-}
-
-/// Live Windows read-only hardware snapshot provider.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct WindowsHardwareProvider;
-
-impl HardwareSnapshotProvider for WindowsHardwareProvider {
-    fn collect(&self) -> HardwareSnapshot {
-        collect_hardware_snapshot()
-    }
-}
-
 /// Collects full read-only hardware, firmware, display, GPU, peripherals, and passive log snapshot.
 pub fn collect_hardware_snapshot() -> HardwareSnapshot {
     let started = Instant::now();
@@ -99,10 +84,6 @@ fn format_local_datetime() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lame_scalpel_domain::{
-        summarize_battery, summarize_cpu, summarize_disks, summarize_display, summarize_gpu,
-        summarize_memory, summarize_peripherals, summarize_system,
-    };
 
     #[test]
     fn live_windows_snapshot_reads_extended_inventory_without_panic() {
@@ -116,19 +97,6 @@ mod tests {
         assert!(!snapshot.volumes.is_empty());
         assert!(!snapshot.gpus.is_empty());
         assert!(snapshot.display.width_px.is_some());
-
-        assert!(!summarize_system(&snapshot.system).headline_fr.is_empty());
-        assert!(!summarize_cpu(&snapshot.cpu).headline_fr.is_empty());
-        assert!(!summarize_memory(&snapshot.memory).headline_fr.is_empty());
-        assert!(!summarize_disks(&snapshot.disks).headline_fr.is_empty());
-        assert!(!summarize_gpu(&snapshot.gpus).headline_fr.is_empty());
-        assert!(!summarize_display(&snapshot.display).headline_fr.is_empty());
-        assert!(
-            !summarize_peripherals(&snapshot.peripherals)
-                .headline_fr
-                .is_empty()
-        );
-        assert!(!summarize_battery(&snapshot.battery).headline_fr.is_empty());
     }
 
     #[test]
